@@ -205,11 +205,15 @@ class Panel : Form
 
     void Radio(Graphics g, bool selected, float x, float y)
     {
-        using var pen = new Pen(selected ? Accent : Muted, selected ? 5 : 1.5f);
-        var inset = pen.Width / 2;
-        g.DrawEllipse(pen, x + inset, y + inset, 16 - pen.Width, 16 - pen.Width);
-        if (!selected) return;
-        g.FillEllipse(Brushes.White, x + 4.5f, y + 4.5f, 7, 7);
+        if (selected)
+        {
+            using var fill = new SolidBrush(Accent);
+            g.FillEllipse(fill, x, y, 16, 16);
+            g.FillEllipse(Brushes.White, x + 4.5f, y + 4.5f, 7, 7);
+            return;
+        }
+        using var pen = new Pen(Muted, 1.5f);
+        g.DrawEllipse(pen, x + 0.75f, y + 0.75f, 14.5f, 14.5f);
     }
 
     void DesktopButton(Graphics g, Account account, float x, float y, Font font)

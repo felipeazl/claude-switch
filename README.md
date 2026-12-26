@@ -1,29 +1,153 @@
 # Troca Conta
 
-Ícone na bandeja do Windows para ver o uso de cada conta do Claude Code e trocar
-entre elas. É só a interface: contas, tokens e trocas ficam com o
-[claude-swap](https://github.com/realiti4/claude-swap) (`cswap`). Projeto pessoal,
-não afiliado à Anthropic. Inspirado no
-[Switcher for Claude](https://github.com/LuisFilipe404/switcher-for-claude) (macOS).
+App para a bandeja do Windows que mostra quanto você já usou de cada conta do
+Claude Code e troca de conta com um clique.
 
-![Painel com o uso de duas contas de exemplo](painel.png)
+| Tema claro | Tema escuro |
+|:---:|:---:|
+| <img src="docs/painel-claro.png" width="340" alt="Painel no tema claro com duas contas, barras de uso e botões"> | <img src="docs/painel-escuro.png" width="340" alt="O mesmo painel no tema escuro"> |
 
-## Requisito
+<sub>Dados de exemplo. Imagens capturadas no Wine; no Windows, a fonte e os detalhes podem variar.</sub>
 
-`uv tool install claude-swap`, com as contas cadastradas (`cswap add` e `cswap login`).
+- Uso da sessão (5 h) e da semana de cada conta, com o tempo até liberar.
+- Troca manual com um clique, ou automática perto do limite.
+- Abre uma janela do Claude Desktop separada para cada conta (experimental).
 
-O botão "Abrir no Desktop" usa o `cswap desktop` (experimental): abre uma janela do
-Claude Desktop separada para a conta, com login próprio. Exige a instalação por
-usuário, em `%LOCALAPPDATA%\AnthropicClaude\claude.exe`; a versão MSIX não serve.
+> **Versão inicial.** Testada no Wine com um `cswap` simulado, ainda não em um
+> Windows real. Se algo falhar, abra uma [issue](https://github.com/felipeazl/claude-switch/issues).
 
-## Compilar
+## Instalação
 
-    winget install Microsoft.DotNet.SDK.10
-    dotnet run
-    dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publicado
+**Antes de começar:** você precisa do Windows 10 ou 11 e do
+[Claude Code](https://code.claude.com) instalado e logado em uma das contas.
 
-## Arquivos
+### 1. Rode o instalador
 
-- `CSwap.cs`: executa o `cswap` e lê o JSON dele.
-- `Program.cs`: ícone da bandeja, atualização a cada 60 s, troca e opções.
-- `Panel.cs`: o painel com as barras de uso.
+Abra o **PowerShell** (não precisa ser como administrador) e cole:
+
+```powershell
+irm https://raw.githubusercontent.com/felipeazl/claude-switch/main/instalar.ps1 | iex
+```
+
+O [script](instalar.ps1) instala só o que faltar:
+
+| O quê | Para quê |
+|---|---|
+| [uv](https://docs.astral.sh/uv/) | Instalar o `cswap`, com o Python que ele usa |
+| [claude-swap](https://github.com/realiti4/claude-swap) (`cswap`) | Guardar as contas, trocar o login e ler o uso |
+| SDK do .NET 10 | Compilar o app no seu computador |
+| Troca Conta | Em `%LOCALAPPDATA%\Programs\TrocaConta`, com atalho no menu Iniciar |
+
+O Windows pode pedir sua confirmação para instalar o SDK do .NET.
+
+### 2. Cadastre as contas
+
+Abra **outro** PowerShell, para ele reconhecer o `cswap`:
+
+```powershell
+cswap add      # salva a conta em que o Claude Code está logado agora
+cswap login    # adiciona a outra conta
+```
+
+O `cswap login` mostra um link. Abra-o em uma **janela anônima**, entre na outra
+conta e cole o código no terminal. Para dar um nome curto a uma conta, use
+`cswap alias 2 trabalho`.
+
+> Não use `/logout` no Claude Code para trocar de conta: isso pode invalidar o
+> login salvo.
+
+### 3. Abra o painel
+
+Clique no ícone <img src="docs/icone.png" width="17" alt="com o número do uso"> perto do relógio. Se ele não aparecer, procure na
+setinha **^** e arraste-o para a barra.
+
+## Como usar
+
+| Para | Faça |
+|---|---|
+| Trocar de conta | Clique no botão de seleção ou no cartão da conta |
+| Ver o uso sem abrir o painel | Olhe o ícone: ele mostra o maior uso da conta ativa, entre sessão e semana |
+| Trocar sozinho | Ligue **Trocar ao chegar no limite** (90%, regra do `cswap`) |
+| Abrir junto com o Windows | Ligue **Iniciar com o Windows** |
+| Usar uma conta no Claude Desktop | Clique em **Abrir no Desktop** |
+
+As cores indicam o uso: azul até 75%, laranja de 75% a 90% e vermelho a partir de 90%.
+
+### Onde a troca vale
+
+- **Terminal e extensão do VS Code:** sim, normalmente já na próxima mensagem.
+- **Claude Desktop:** não, porque ele tem um login próprio. O **Abrir no Desktop**
+  abre uma janela separada para a conta. Entre nela uma vez, de preferência por
+  e-mail, com a opção **Log in with code**.
+
+## Problemas comuns
+
+**Aparece "Entrar" no lugar do botão de seleção.** O login da conta expirou. Clique no
+cartão para entrar de novo.
+
+<img src="docs/login-expirado.png" width="340" alt="Painel com uma conta cujo login expirou">
+
+**"cswap não encontrado".** Rode o instalador de novo. Se continuar, feche o app em
+**Sair** e abra-o outra vez.
+
+**"Claude Desktop não encontrado".** O recurso só funciona com o Claude Desktop
+instalado por usuário, em `%LOCALAPPDATA%\AnthropicClaude\claude.exe`. A versão MSIX
+não é compatível.
+
+**Troquei de conta e o app voltou para a anterior.** Com a troca automática ligada, ele
+sai de uma conta que já passou do limite. Desligue a opção para escolher à mão.
+
+## Atualizar
+
+Rode o comando de instalação de novo. Suas contas são mantidas.
+
+## Desinstalar
+
+Feche o app em **Sair** e rode:
+
+```powershell
+Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\TrocaConta"
+Remove-Item "$([Environment]::GetFolderPath('Programs'))\Troca Conta.lnk"
+Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run TrocaConta -ErrorAction SilentlyContinue
+Remove-Item HKCU:\Software\TrocaConta -ErrorAction SilentlyContinue
+```
+
+Para apagar também as contas salvas e o `cswap`:
+
+```powershell
+cswap purge
+uv tool uninstall claude-swap
+```
+
+## Segurança
+
+O app não lê nem grava seus tokens. Ele só executa o `cswap`, que guarda os logins em
+`%USERPROFILE%\.claude-swap-backup`. Não compartilhe essa pasta.
+
+## Desenvolvimento
+
+Com o SDK do .NET 10 e o `cswap` instalados:
+
+```powershell
+git clone https://github.com/felipeazl/claude-switch
+cd claude-switch
+dotnet run
+```
+
+Para instalar a partir da sua cópia:
+`powershell -ExecutionPolicy Bypass -File .\instalar.ps1`
+
+| Arquivo | O que faz |
+|---|---|
+| `CSwap.cs` | Executa o `cswap` e lê as respostas |
+| `Program.cs` | Ícone da bandeja, atualização a cada 60 s, troca e opções |
+| `Panel.cs` | O painel |
+| `instalar.ps1` | O instalador |
+
+## Créditos
+
+A gestão das contas é do [claude-swap](https://github.com/realiti4/claude-swap), de
+Onur Cetinkol. A ideia veio do
+[Switcher for Claude](https://github.com/LuisFilipe404/switcher-for-claude), para macOS.
+
+Projeto independente, não afiliado à Anthropic.
