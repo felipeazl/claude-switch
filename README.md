@@ -160,3 +160,7 @@ Onur Cetinkol. A ideia veio do
 [Switcher for Claude](https://github.com/LuisFilipe404/switcher-for-claude), para macOS.
 
 Projeto independente, não afiliado à Anthropic.
+
+## Licença
+
+[MIT](LICENSE)
