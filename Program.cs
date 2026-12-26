@@ -20,13 +20,17 @@ class TrayApp : ApplicationContext
 {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string AppKey = @"Software\TrocaConta";
+    const string NamesKey = AppKey + @"\Nomes";
 
     readonly NotifyIcon tray = new() { Visible = true };
     readonly System.Windows.Forms.Timer poll = new() { Interval = 60_000 };
     readonly SemaphoreSlim gate = new(1, 1);
     readonly Panel panel;
+    LoginDialog? login;
 
     public List<Account> Accounts { get; private set; } = [];
+    /// As contas já foram lidas ao menos uma vez.
+    public bool Loaded { get; private set; }
     public string? Message { get; private set; }
     public bool IsError { get; private set; }
     public bool Busy { get; private set; }
@@ -82,7 +86,7 @@ class TrayApp : ApplicationContext
     {
         var before = Accounts.Find(a => a.Active);
         if (AutoSwitch) await CSwap.AutoOnceAsync();
-        Accounts = await CSwap.ListAsync();
+        await ReadAccountsAsync();
         var now = Accounts.Find(a => a.Active);
         if (!Switching) SetMessage(null);
         if (before is not null && now is not null && before.Number != now.Number)
@@ -97,7 +101,7 @@ class TrayApp : ApplicationContext
         await RunAsync(async () =>
         {
             var result = await CSwap.SwitchAsync(account.Number);
-            Accounts = await CSwap.ListAsync();
+            await ReadAccountsAsync();
             SetMessage(result.Switched ? $"Agora usando {account.Name}." : result.Message ?? "Nada mudou.");
         });
         Switching = false;
@@ -125,19 +129,69 @@ class TrayApp : ApplicationContext
         Changed();
     }
 
-    public async void Login(Account? account)
+    public Task SaveCurrentAsync() => RunAsync(async () =>
     {
-        try
+        await CSwap.AddCurrentAsync();
+        await ReadAccountsAsync();
+        SetMessage("Conta salva. Agora adicione a outra.");
+    });
+
+    public void Login(Account? account)
+    {
+        if (login is null)
         {
-            using var process = CSwap.OpenLogin(account?.Number);
-            if (process is not null) await process.WaitForExitAsync();
-            await RefreshAsync(wait: true);
+            login = new LoginDialog(account);
+            login.FormClosed += (_, _) => login = null;
+            login.Succeeded += async () =>
+            {
+                await RefreshAsync(wait: true);
+                panel.Open();
+            };
+            login.Show();
         }
-        catch (Exception e)
+        login.Activate();
+    }
+
+    public void Rename(Account account)
+    {
+        using var dialog = new RenameDialog(account);
+        if (dialog.ShowDialog() == DialogResult.OK)
         {
-            SetMessage(e.Message, true);
+            using (var key = Registry.CurrentUser.CreateSubKey(NamesKey))
+            {
+                if (dialog.AccountName == "") key.DeleteValue(account.Email, false);
+                else key.SetValue(account.Email, dialog.AccountName);
+            }
+            Accounts = WithNicknames(Accounts);
             Changed();
         }
+        panel.Open();
+    }
+
+    public async void Remove(Account account)
+    {
+        var text = $"Remover {account.Name}?\n\nO login salvo e a janela do Claude Desktop desta conta serão apagados. "
+            + (account.Active ? "O Claude Code continua logado nela." : "Para usá-la de novo, será preciso entrar outra vez.");
+        if (MessageBox.Show(text, "Troca Conta", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+            await RunAsync(async () =>
+            {
+                await CSwap.RemoveAsync(account.Number);
+                await ReadAccountsAsync();
+                SetMessage($"{account.Name} foi removida.");
+            });
+        panel.Open(refresh: false);
+    }
+
+    async Task ReadAccountsAsync()
+    {
+        Accounts = WithNicknames(await CSwap.ListAsync());
+        Loaded = true;
+    }
+
+    static List<Account> WithNicknames(List<Account> accounts)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(NamesKey);
+        return [.. accounts.Select(a => a with { Nickname = key?.GetValue(a.Email) as string })];
     }
 
     /// Um comando por vez: uma leitura no meio de uma troca mostraria o estado antigo.
@@ -176,7 +230,7 @@ class TrayApp : ApplicationContext
                 { Checked = account.Active, Enabled = !Switching && (!account.Active || account.NeedsLogin) });
         if (Accounts.Count > 0) menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Atualizar", null, (_, _) => _ = RefreshAsync());
-        menu.Items.Add("Adicionar conta…", null, (_, _) => Login(null));
+        menu.Items.Add("Adicionar outra conta…", null, (_, _) => Login(null));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Sair", null, (_, _) => Quit());
     }
@@ -224,6 +278,7 @@ class TrayApp : ApplicationContext
     public void Quit()
     {
         poll.Stop();
+        login?.Close();
         panel.Hide();
         tray.Dispose();
         ExitThread();

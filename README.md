@@ -10,6 +10,7 @@ Claude Code e troca de conta com um clique.
 <sub>Dados de exemplo. Imagens capturadas no Wine; no Windows, a fonte e os detalhes podem variar.</sub>
 
 - Uso da sessão (5 h) e da semana de cada conta, com o tempo até liberar.
+- Cadastro das contas pelo próprio app, sem terminal.
 - Troca manual com um clique, ou automática perto do limite.
 - Abre uma janela do Claude Desktop separada para cada conta (experimental).
 
@@ -40,26 +41,30 @@ O [script](instalar.ps1) instala só o que faltar:
 
 O Windows pode pedir sua confirmação para instalar o SDK do .NET.
 
-### 2. Cadastre as contas
+No fim, o painel do app abre sozinho. O terminal não é mais necessário.
 
-Abra **outro** PowerShell, para ele reconhecer o `cswap`:
+### 2. Salve a primeira conta
 
-```powershell
-cswap add      # salva a conta em que o Claude Code está logado agora
-cswap login    # adiciona a outra conta
-```
+Clique em **Salvar a conta em uso no Claude Code**.
 
-O `cswap login` mostra um link. Abra-o em uma **janela anônima**, entre na outra
-conta e cole o código no terminal. Para dar um nome curto a uma conta, use
-`cswap alias 2 trabalho`.
+<img src="docs/primeira-vez.png" width="340" alt="Painel sem contas, com as opções de salvar a conta em uso e adicionar outra">
+
+### 3. Adicione a outra conta
+
+Clique em **Adicionar outra conta…** e siga a janela:
+
+1. Clique em **Abrir em janela anônima** e entre na outra conta.
+2. Copie o código que a página mostrar, cole no campo e clique em **Entrar**.
+
+<img src="docs/adicionar-conta.png" width="400" alt="Janela com os botões para abrir ou copiar o link e o campo para colar o código">
 
 > Não use `/logout` no Claude Code para trocar de conta: isso pode invalidar o
 > login salvo.
 
-### 3. Abra o painel
+### Onde fica o app
 
-Clique no ícone <img src="docs/icone.png" width="17" alt="com o número do uso"> perto do relógio. Se ele não aparecer, procure na
-setinha **^** e arraste-o para a barra.
+Clique no ícone <img src="docs/icone.png" width="17" alt="com o número do uso"> perto do relógio para abrir o painel. Se ele não
+aparecer, procure na setinha **^** e arraste-o para a barra.
 
 ## Como usar
 
@@ -69,6 +74,8 @@ setinha **^** e arraste-o para a barra.
 | Ver o uso sem abrir o painel | Olhe o ícone: ele mostra o maior uso da conta ativa, entre sessão e semana |
 | Trocar sozinho | Ligue **Trocar ao chegar no limite** (90%, regra do `cswap`) |
 | Abrir junto com o Windows | Ligue **Iniciar com o Windows** |
+| Dar um nome a uma conta | Clique em **Renomear** |
+| Tirar uma conta do app | Clique em **Remover** |
 | Usar uma conta no Claude Desktop | Clique em **Abrir no Desktop** |
 
 As cores indicam o uso: azul até 75%, laranja de 75% a 90% e vermelho a partir de 90%.
@@ -109,7 +116,7 @@ Feche o app em **Sair** e rode:
 Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\TrocaConta"
 Remove-Item "$([Environment]::GetFolderPath('Programs'))\Troca Conta.lnk"
 Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run TrocaConta -ErrorAction SilentlyContinue
-Remove-Item HKCU:\Software\TrocaConta -ErrorAction SilentlyContinue
+Remove-Item -Recurse HKCU:\Software\TrocaConta -ErrorAction SilentlyContinue
 ```
 
 Para apagar também as contas salvas e o `cswap`:
@@ -121,8 +128,9 @@ uv tool uninstall claude-swap
 
 ## Segurança
 
-O app não lê nem grava seus tokens. Ele só executa o `cswap`, que guarda os logins em
-`%USERPROFILE%\.claude-swap-backup`. Não compartilhe essa pasta.
+O app não lê nem grava seus tokens. Ao adicionar uma conta, ele só repassa ao `cswap` o
+código que você cola. O `cswap` guarda os logins em `%USERPROFILE%\.claude-swap-backup`.
+Não compartilhe essa pasta.
 
 ## Desenvolvimento
 
@@ -142,6 +150,7 @@ Para instalar a partir da sua cópia:
 | `CSwap.cs` | Executa o `cswap` e lê as respostas |
 | `Program.cs` | Ícone da bandeja, atualização a cada 60 s, troca e opções |
 | `Panel.cs` | O painel |
+| `Dialogs.cs` | As janelas de adicionar e renomear conta |
 | `instalar.ps1` | O instalador |
 
 ## Créditos

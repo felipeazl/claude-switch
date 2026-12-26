@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace TrocaConta;
 
@@ -9,7 +10,9 @@ record AccountList(List<Account> Accounts);
 record Account(int Number, string Email, bool Active, string UsageStatus,
     Usage? Usage, Usage? LastGoodUsage, string? Alias, Plan? Plan, string? UsageError)
 {
-    public string Name => string.IsNullOrEmpty(Alias) ? Email : Alias;
+    /// Nome escolhido no app; fica só neste computador.
+    public string? Nickname { get; init; }
+    public string Name => !string.IsNullOrEmpty(Nickname) ? Nickname : !string.IsNullOrEmpty(Alias) ? Alias : Email;
     public Usage? Shown => Usage ?? LastGoodUsage;
     public bool IsStale => Usage is null && LastGoodUsage is not null;
     public bool NeedsLogin => UsageStatus is "relogin_required" or "no_credentials";
@@ -92,33 +95,29 @@ static class CSwap
         return null;
     }
 
-    /// Abre um terminal com `cswap login`, onde se cola o código do navegador.
-    public static Process? OpenLogin(int? number)
+    /// Salva a conta em que o Claude Code está logado agora.
+    public static async Task AddCurrentAsync()
     {
-        var exe = Locate() ?? throw NotInstalled();
-        var info = new ProcessStartInfo("cmd.exe") { UseShellExecute = false };
-        info.Arguments = $"/c \"\"{exe}\" login {number} & pause\"";
-        CleanEnvironment(info);
-        return Process.Start(info);
+        var (code, output, error) = await RunAsync("add");
+        if (code != 0)
+            throw new CSwapException(error.Contains("No active Claude account")
+                ? "O Claude Code não está logado em nenhuma conta. Use \"Adicionar outra conta\"."
+                : ErrorText(output, error, code));
     }
+
+    public static async Task RemoveAsync(int number)
+    {
+        var (code, output, error) = await RunAsync("remove", number.ToString(), "--yes");
+        if (code != 0) throw new CSwapException(ErrorText(output, error, code));
+    }
+
+    /// Inicia `cswap login`. A entrada fica aberta para receber o código.
+    public static LoginProcess StartLogin(int? number) =>
+        new(Process.Start(StartInfo(number is null ? ["login"] : ["login", number.Value.ToString()]))!);
 
     static async Task<(int Code, string Output, string Error)> RunAsync(params string[] args)
     {
-        var info = new ProcessStartInfo(Locate() ?? throw NotInstalled(), args)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-        };
-        CleanEnvironment(info);
-        info.Environment["NO_COLOR"] = "1";
-        info.Environment["PYTHONIOENCODING"] = "utf-8";
-
-        using var process = Process.Start(info)!;
+        using var process = Process.Start(StartInfo(args))!;
         process.StandardInput.Close();
         // As duas saídas são lidas juntas para uma não travar a outra.
         var output = process.StandardOutput.ReadToEndAsync();
@@ -134,6 +133,28 @@ static class CSwap
             throw new CSwapException("O cswap demorou demais para responder.");
         }
         return (process.ExitCode, await output, await error);
+    }
+
+    static ProcessStartInfo StartInfo(string[] args)
+    {
+        var info = new ProcessStartInfo(Locate() ?? throw NotInstalled(), args)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+        CleanEnvironment(info);
+        info.Environment["NO_COLOR"] = "1";
+        info.Environment["PYTHONIOENCODING"] = "utf-8";
+        info.Environment["PYTHONUNBUFFERED"] = "1";
+        // O instalador do Claude Code também usa esta pasta, que pode não estar no PATH.
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        info.Environment["PATH"] = $"{Path.Combine(home, ".local", "bin")};{Environment.GetEnvironmentVariable("PATH")}";
+        return info;
     }
 
     // Variáveis CLAUDE_*/ANTHROPIC_* herdadas apontariam o cswap para outro perfil.
@@ -163,4 +184,105 @@ static class CSwap
 
     static CSwapException NotInstalled() =>
         new("cswap não encontrado. No PowerShell: uv tool install claude-swap");
+}
+
+/// Um `cswap login` em andamento. O `claude` que ele chama escreve o link e espera o código na entrada.
+sealed partial class LoginProcess : IDisposable
+{
+    readonly Process process;
+    readonly StringBuilder output = new();
+    readonly Task readers;
+    int sentAt;
+
+    public event Action? Changed;
+    public string? Link { get; private set; }
+    public bool WaitingForCode { get; set; }
+    public bool CodeSent => sentAt > 0;
+
+    /// O último código enviado estava incompleto, e o `claude` espera outro.
+    public bool CodeRejected
+    {
+        get
+        {
+            if (WaitingForCode || !CodeSent) return false;
+            lock (output) return output.ToString(sentAt, output.Length - sentAt).Contains("look like the full code");
+        }
+    }
+
+    public LoginProcess(Process process)
+    {
+        this.process = process;
+        readers = Task.WhenAll(ReadAsync(process.StandardOutput), ReadAsync(process.StandardError));
+    }
+
+    // Lê por blocos: o pedido do código não termina em quebra de linha.
+    async Task ReadAsync(StreamReader reader)
+    {
+        var buffer = new char[4096];
+        int read;
+        while ((read = await reader.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+        {
+            lock (output)
+            {
+                output.Append(buffer, 0, read);
+                // Só um link completo: precisa haver um espaço ou quebra de linha depois dele.
+                if (Link is null && LinkPattern().Match(output.ToString()) is { Success: true } match) Link = match.Value;
+            }
+            Changed?.Invoke();
+        }
+    }
+
+    public void Send(string code)
+    {
+        WaitingForCode = false;
+        lock (output) sentAt = output.Length;
+        try
+        {
+            process.StandardInput.Write(code + "\n");
+            process.StandardInput.Flush();
+        }
+        catch (IOException) { } // O processo acabou; WaitAsync diz por quê.
+    }
+
+    /// Espera o fim. Devolve null se a conta foi salva, ou a mensagem para mostrar.
+    public async Task<string?> WaitAsync()
+    {
+        await process.WaitForExitAsync();
+        await readers;
+        var text = output.ToString();
+        if (process.ExitCode == 0)
+        {
+            // Entrou na conta que o Claude Code já usa: se ainda não está salva, é só salvar.
+            if (text.Contains("Save it with: cswap add"))
+            {
+                await CSwap.AddCurrentAsync();
+                return null;
+            }
+            return text.Contains("Its login was kept")
+                ? "O navegador entrou na conta que já está em uso. Tente de novo pela janela anônima."
+                : null;
+        }
+        if (text.Contains("'claude' was not found")) return "Claude Code não encontrado. Instale-o e tente de novo.";
+        if (text.Contains("Another cswap login")) return "Já existe outro login em andamento.";
+        if (OtherAccountPattern().Match(text) is { Success: true } other)
+            return $"Você entrou como {other.Groups[1].Value}, que é outra conta. Nada mudou.";
+        if (text.Contains("sign-in did not complete")) return "O login não foi concluído. O código pode ter expirado; tente de novo.";
+        var error = text.LastIndexOf("Error: ", StringComparison.Ordinal);
+        return error >= 0 ? text[(error + 7)..].Trim() : $"O cswap terminou com o código {process.ExitCode}.";
+    }
+
+    /// Encerra também o `claude`, que continuaria esperando o código.
+    public void Cancel()
+    {
+        try { process.Kill(entireProcessTree: true); }
+        catch (InvalidOperationException) { }
+    }
+
+    public void Dispose() => process.Dispose();
+
+    [GeneratedRegex(@"https://[^\s""'<>\x07\x1b]*oauth/authorize[^\s""'<>\x07\x1b]*(?=[\s\x07\x1b])")]
+    private static partial Regex LinkPattern();
+
+    [GeneratedRegex(@"You signed in as (\S+)")]
+    private static partial Regex OtherAccountPattern();
 }

@@ -43,13 +43,22 @@ class Panel : Form
     {
         // Clicar no ícone com o painel aberto já o esconde (perde o foco): não reabrir.
         if (Visible || DateTime.Now - hiddenAt < TimeSpan.FromMilliseconds(300)) { Hide(); return; }
-        dark = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        Open();
+    }
+
+    public static bool WindowsIsDark() =>
+        Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
             "AppsUseLightTheme", 1) is 0;
+
+    /// `refresh: false` mantém na tela a mensagem da última ação.
+    public void Open(bool refresh = true)
+    {
+        dark = WindowsIsDark();
         Place();
         Show();
         Activate();
         clock.Start();
-        _ = app.RefreshAsync();
+        if (refresh) _ = app.RefreshAsync();
     }
 
     public void UpdateContent()
@@ -138,7 +147,7 @@ class Panel : Form
         }
         if (app.Accounts.Count == 0 && !app.IsError)
         {
-            Write(g, app.Busy ? "Lendo as contas…" : "Nenhuma conta ainda. Adicione uma abaixo.", small, Muted, Pad + 4, y, inner);
+            Write(g, !app.Loaded ? "Lendo as contas…" : "Nenhuma conta cadastrada ainda. Comece por aqui:", small, Muted, Pad + 4, y, inner);
             y += 26;
         }
 
@@ -147,7 +156,10 @@ class Panel : Form
             y += DrawAccount(g, account, y, inner, body, small) + 8;
         }
 
-        y += Row(g, y, inner, body, "Adicionar conta…", null, () => app.Login(null));
+        // A conta logada no Claude Code ainda não está entre as salvas.
+        if (app.Loaded && !app.Accounts.Exists(a => a.Active))
+            y += Row(g, y, inner, body, "Salvar a conta em uso no Claude Code", null, () => _ = app.SaveCurrentAsync());
+        y += Row(g, y, inner, body, "Adicionar outra conta…", null, () => app.Login(null));
         y += Row(g, y, inner, body, "Trocar ao chegar no limite", app.AutoSwitch, () => app.AutoSwitch = !app.AutoSwitch);
         y += Row(g, y, inner, body, "Iniciar com o Windows", app.StartWithWindows, () => app.StartWithWindows = !app.StartWithWindows);
         y += Row(g, y, inner, body, "Sair", null, app.Quit);
@@ -159,9 +171,8 @@ class Panel : Form
         var usage = account.NeedsLogin ? null : account.Shown;
         List<(string Title, Window Window)> scoped =
             [.. (usage?.Scoped ?? []).Select(w => ($"Semana · {w.Name ?? "modelo"}", w))];
-        var hasDesktop = account.UsageStatus != "api_key";
         var content = usage is null ? 72f : 104 + scoped.Count * 48;
-        var height = content + (hasDesktop ? 32 : 0);
+        var height = content + 32;
         var area = new RectangleF(Pad, y, width, height);
 
         using (var path = Round(area, 8))
@@ -187,7 +198,9 @@ class Panel : Form
         var subtitle = string.Join(" · ", details.Where(d => !string.IsNullOrEmpty(d)));
         Write(g, subtitle == "" ? $"Conta {account.Number}" : subtitle, small, Muted, x, y + 27, w);
 
-        if (hasDesktop) DesktopButton(g, account, x + w - 128, y + content - 2, small);
+        if (account.UsageStatus != "api_key") DesktopButton(g, account, x + w - 128, y + content - 2, small);
+        TextButton(g, "Renomear", x - 6, y + content - 2, 64, small, () => app.Rename(account));
+        TextButton(g, "Remover", x + 60, y + content - 2, 60, small, () => app.Remove(account));
 
         if (usage is null)
         {
@@ -214,6 +227,12 @@ class Panel : Form
         }
         using var pen = new Pen(Muted, 1.5f);
         g.DrawEllipse(pen, x + 0.75f, y + 0.75f, 14.5f, 14.5f);
+    }
+
+    void TextButton(Graphics g, string text, float x, float y, float width, Font font, Action click)
+    {
+        Clickable(g, new RectangleF(x, y, width, 24), click, 5);
+        Write(g, text, font, Muted, x, y + 4, width, StringAlignment.Center);
     }
 
     void DesktopButton(Graphics g, Account account, float x, float y, Font font)

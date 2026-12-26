@@ -71,15 +71,13 @@ function Install-TrocaConta {
         $atalho.TargetPath = $exe
         $atalho.WorkingDirectory = $destino
         $atalho.Save()
-        Start-Process $exe
+        Start-Process $exe -ArgumentList '--abrir'
 
         Write-Host "`nPronto! O Troca Conta esta na bandeja, perto do relogio (veja tambem na setinha ^)." -ForegroundColor Green
         if (-not (Existe claude)) {
             Write-Warning 'O Claude Code nao foi encontrado. Instale-o e faca login: https://code.claude.com'
         }
-        Write-Host 'Falta cadastrar as contas. Abra OUTRO PowerShell e rode:'
-        Write-Host '  cswap add      # salva a conta em que o Claude Code esta logado'
-        Write-Host '  cswap login    # adiciona a outra conta'
+        Write-Host 'Cadastre as contas pelo painel do app. Voce ja pode fechar esta janela.'
     } finally {
         if ($temporario) { Remove-Item -Recurse -Force $temporario -ErrorAction SilentlyContinue }
     }
