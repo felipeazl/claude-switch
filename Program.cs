@@ -7,8 +7,14 @@ namespace ClaudeSwitch;
 static class Program
 {
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        if (args is ["--demo", ..])
+        {
+            ApplicationConfiguration.Initialize();
+            Demo.Run(args.ElementAtOrDefault(1));
+            return;
+        }
         using var mutex = new Mutex(true, "ClaudeSwitch.UnicaInstancia", out var first);
         if (!first) return;
         ApplicationConfiguration.Initialize();
@@ -81,6 +87,25 @@ class TrayApp : ApplicationContext, IPanelHost
         return key?.GetValue("ClaudeSwitch") is not null;
     }
 
+    /// `pt`, `en` ou `auto`; o instalador grava o mesmo valor.
+    internal string LanguageChoice
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(appKey);
+            return key?.GetValue(Language.ValueName) as string ?? Language.Auto;
+        }
+        set
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(appKey)) key.SetValue(Language.ValueName, value);
+            Language.Apply(value);
+            // A mensagem na tela ficou no idioma anterior.
+            SetMessage(null);
+            UpdateTray();
+            panel.RefreshScreen();
+        }
+    }
+
     public bool DesktopLauncherExists() => Desktop.Detect() != DesktopLauncher.None;
 
     /// O programa de teste troca para conferir as notificações sem a bandeja real.
@@ -98,6 +123,7 @@ class TrayApp : ApplicationContext, IPanelHost
     {
         this.appKey = appKey;
         namesKey = appKey + @"\Nomes";
+        Language.Apply(LanguageChoice);
         tray.Visible = trayVisible;
         panel = new Panel(this);
         tray.ContextMenuStrip = new ContextMenuStrip();
@@ -132,26 +158,26 @@ class TrayApp : ApplicationContext, IPanelHost
         var now = Accounts.Find(a => a.Active);
         if (!Switching) SetMessage(autoError, autoError is not null);
         if (before is not null && now is not null && before.Number != now.Number)
-            Notify("Conta trocada", $"Agora usando {now.Name}.", ToolTipIcon.Info, 5000);
+            Notify(Strings.AccountSwitched, string.Format(Strings.NowUsing, now.Name), ToolTipIcon.Info, 5000);
     });
 
     public async Task SwitchAsync(Account account)
     {
         if (Switching) return;
         Switching = true;
-        SetMessage($"Trocando para {account.Name}…");
+        SetMessage(string.Format(Strings.SwitchingTo, account.Name));
         await RunAsync(async () =>
         {
             var result = await CSwap.SwitchAsync(account.Number);
             await ReadAccountsAsync();
             var reread = Accounts.Find(a => a.Number == account.Number);
-            if (result.Switched) SetMessage($"Agora usando {account.Name}.");
+            if (result.Switched) SetMessage(string.Format(Strings.NowUsing, account.Name));
             else if (account.ForeignCredential)
             {
-                if (reread is not null && !reread.ForeignCredential) SetMessage($"Login de {account.Name} restaurado.");
-                else SetMessage("Não foi possível restaurar o login agora. Tente de novo.", true);
+                if (reread is not null && !reread.ForeignCredential) SetMessage(string.Format(Strings.LoginRestored, account.Name));
+                else SetMessage(Strings.RestoreFailed, true);
             }
-            else SetMessage(result.Message ?? "Nada mudou.");
+            else SetMessage(result.Message ?? Strings.NothingChanged);
         });
         Switching = false;
         Changed();
@@ -194,7 +220,7 @@ class TrayApp : ApplicationContext, IPanelHost
         catch (Exception e)
         {
             SetMessage(e.Message, true);
-            Notify("Não foi possível abrir o Claude Desktop", e.Message, ToolTipIcon.Error);
+            Notify(Strings.DesktopOpenFailed, e.Message, ToolTipIcon.Error);
         }
         finally
         {
@@ -225,7 +251,7 @@ class TrayApp : ApplicationContext, IPanelHost
     {
         await CSwap.AddCurrentAsync();
         await ReadAccountsAsync();
-        SetMessage("Conta salva. Agora adicione a outra.");
+        SetMessage(Strings.AccountSaved);
     });
 
     public void Login(Account? account) => panel.ShowLogin(account);
@@ -238,7 +264,7 @@ class TrayApp : ApplicationContext, IPanelHost
     public Task CompleteLoginAsync(bool added) => RunAsync(async () =>
     {
         await ReadAccountsAsync();
-        SetMessage(added ? "Conta adicionada." : "Login renovado.");
+        SetMessage(added ? Strings.AccountAdded : Strings.LoginRenewed);
     });
 
     /// Salva o apelido pela chave e-mail + uuid, para não misturar contas do mesmo e-mail.
@@ -261,7 +287,7 @@ class TrayApp : ApplicationContext, IPanelHost
         await CSwap.RemoveAsync(account.Number);
         if (IsDesktopNormal(account)) SetDesktopNormal(account, false);
         await ReadAccountsAsync();
-        SetMessage($"{account.Name} foi removida.");
+        SetMessage(string.Format(Strings.AccountRemoved, account.Name));
     });
 
     async Task ReadAccountsAsync()
@@ -332,10 +358,22 @@ class TrayApp : ApplicationContext, IPanelHost
                 null, (_, _) => { if (account.NeedsLogin) Login(account); else _ = SwitchAsync(account); })
                 { Checked = account.Active, Enabled = !Switching && (!account.Active || account.NeedsLogin || account.ForeignCredential) });
         if (Accounts.Count > 0) menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Atualizar", null, (_, _) => _ = RefreshAsync());
-        menu.Items.Add("Adicionar outra conta…", null, (_, _) => Login(null));
+        menu.Items.Add(Strings.Refresh, null, (_, _) => _ = RefreshAsync());
+        menu.Items.Add(Strings.AddAnotherAccount, null, (_, _) => Login(null));
+        menu.Items.Add(LanguageMenu());
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Sair", null, (_, _) => Quit());
+        menu.Items.Add(Strings.Quit, null, (_, _) => Quit());
+    }
+
+    // O título fica nos dois idiomas, para quem caiu no idioma errado conseguir achar.
+    ToolStripMenuItem LanguageMenu()
+    {
+        var choice = LanguageChoice;
+        var menu = new ToolStripMenuItem("Idioma / Language");
+        foreach (var (value, text) in new[]
+            { (Language.Auto, Strings.LanguageAuto), (Language.Portuguese, "Português"), (Language.English, "English") })
+            menu.DropDownItems.Add(new ToolStripMenuItem(text, null, (_, _) => LanguageChoice = value) { Checked = choice == value });
+        return menu;
     }
 
     public static string Percent(Window? window) =>
@@ -345,7 +383,7 @@ class TrayApp : ApplicationContext, IPanelHost
     {
         var active = Accounts.Find(a => a.Active);
         var text = active is null ? "Claude Switch"
-            : $"{active.Name}\nSessão {Percent(active.Shown?.FiveHour)} · Semana {Percent(active.Shown?.SevenDay)}";
+            : $"{active.Name}\n{string.Format(Strings.TrayUsage, Percent(active.Shown?.FiveHour), Percent(active.Shown?.SevenDay))}";
         text = text.Length > 127 ? text[..127] : text;
         if (tray.Text != text) tray.Text = text;
 

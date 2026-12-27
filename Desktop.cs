@@ -17,10 +17,10 @@ static class Desktop
 {
     internal const string BackupFolder = ".claude-swap-backup";
     internal const string DesktopFolderName = "desktop";
-    internal const string MissingMessage = "Claude Desktop não encontrado.";
+    internal static string MissingMessage => Strings.DesktopMissing;
 
     internal static string FirstUseText(Account account) =>
-        $"Digite {account.Email} nessa janela e use \"Log in with code\", mesmo se a conta for do Google: o botão do Google e o link do e-mail voltam para o Desktop normal.";
+        string.Format(Strings.DesktopFirstUse, account.Email);
 
     /// O programa de teste troca os caminhos e o início do processo para não abrir o Desktop real.
     internal static string? LocalAppDataOverride { get; set; }
@@ -138,13 +138,13 @@ static class Desktop
         // Este comando não tem --json: os casos conhecidos são reconhecidos pelo texto.
         if (code != 0)
             throw new CSwapException(output.Contains("did not use the folder")
-                ? "Esta versão do Claude Desktop não aceita janelas separadas por conta."
+                ? Strings.DesktopNoSeparateWindows
                 : error.Contains("no launcher at")
-                ? "Claude Desktop não encontrado em %LOCALAPPDATA%\\AnthropicClaude."
+                ? Strings.DesktopMissingIn
                 : CSwap.ErrorText(output, error, code));
         if (output.Contains("Sign in there as")) return FirstUseText(account);
         if (output.Contains("Last signed in as"))
-            return $"O último login nessa janela foi de outra conta, não de {account.Email}.";
+            return string.Format(Strings.DesktopOtherLogin, account.Email);
         return null;
     }
 
@@ -159,6 +159,6 @@ static class Desktop
     static void StartReal(ProcessStartInfo info)
     {
         using var process = Process.Start(info);
-        if (process is null) throw new InvalidOperationException("Não foi possível iniciar o Claude Desktop.");
+        if (process is null) throw new InvalidOperationException(Strings.DesktopStartFailed);
     }
 }

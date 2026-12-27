@@ -16,7 +16,7 @@ record Account(int Number, string Email, bool Active, string UsageStatus,
     public string? Nickname { get; init; }
     /// O mesmo e-mail aparece em mais de uma conta; o nome padrão ganha a organização.
     public bool RepeatedEmail { get; init; }
-    public string OrganizationLabel => string.IsNullOrWhiteSpace(OrganizationName) ? "pessoal" : OrganizationName;
+    public string OrganizationLabel => string.IsNullOrWhiteSpace(OrganizationName) ? Strings.PersonalOrganization : OrganizationName;
     public string Name => !string.IsNullOrEmpty(Nickname) ? Nickname
         : !string.IsNullOrEmpty(Alias) ? Alias
         : RepeatedEmail ? $"{Email} ({OrganizationLabel})"
@@ -27,12 +27,12 @@ record Account(int Number, string Email, bool Active, string UsageStatus,
     public bool ForeignCredential => UsageStatus is "foreign_credential";
     public string StatusText => UsageStatus switch
     {
-        "relogin_required" => "O login expirou.",
-        "no_credentials" => "Sem login salvo.",
-        "token_expired" => "Token expirado; o cswap vai renová-lo.",
-        "api_key" => "Chave de API: sem limites de assinatura.",
-        "foreign_credential" => "O login em uso é de outra conta.",
-        _ => UsageError is null ? "Uso indisponível no momento." : $"Uso indisponível ({UsageError}).",
+        "relogin_required" => Strings.StatusLoginExpired,
+        "no_credentials" => Strings.StatusNoLogin,
+        "token_expired" => Strings.StatusTokenExpired,
+        "api_key" => Strings.StatusApiKey,
+        "foreign_credential" => Strings.StatusOtherLogin,
+        _ => UsageError is null ? Strings.StatusUnavailable : string.Format(Strings.StatusUnavailableReason, UsageError),
     };
 }
 record Plan(string? Label);
@@ -141,7 +141,7 @@ static class CSwap
     }
 
     public static string AutoErrorText(string output, string error, int code) =>
-        "Troca automática: " + (AutoErrorMessage(output) ?? ErrorText(output, error, code));
+        string.Format(Strings.AutoSwitchError, AutoErrorMessage(output) ?? ErrorText(output, error, code));
 
     /// Salva a conta em que o Claude Code está logado agora.
     public static async Task AddCurrentAsync()
@@ -149,7 +149,7 @@ static class CSwap
         var (code, output, error) = await RunAsync("add");
         if (code != 0)
             throw new CSwapException(error.Contains("No active Claude account")
-                ? "O Claude Code não está logado em nenhuma conta. Use \"Adicionar outra conta\"."
+                ? Strings.NoActiveLogin
                 : ErrorText(output, error, code));
     }
 
@@ -158,7 +158,7 @@ static class CSwap
         var (code, output, error) = await RunAsync("remove", number.ToString(), "--yes");
         if (code == 0) return;
         if (output.Contains("A Claude Desktop window is open") || error.Contains("A Claude Desktop window is open"))
-            throw new CSwapException("Feche a janela do Claude Desktop desta conta (File > Exit) e tente de novo.");
+            throw new CSwapException(Strings.CloseDesktopFirst);
         throw new CSwapException(ErrorText(output, error, code));
     }
 
@@ -186,7 +186,7 @@ static class CSwap
             catch (OperationCanceledException)
             {
                 process.Kill(entireProcessTree: true);
-                throw new CSwapException("O cswap demorou demais para responder.");
+                throw new CSwapException(Strings.CswapTimeout);
             }
             return (process.ExitCode, await output, await error);
         }
@@ -226,7 +226,7 @@ static class CSwap
     static T Parse<T>(string json)
     {
         try { return JsonSerializer.Deserialize<T>(json, Json) ?? throw new JsonException(); }
-        catch (JsonException) { throw new CSwapException("Não entendi a resposta do cswap."); }
+        catch (JsonException) { throw new CSwapException(Strings.CswapUnreadable); }
     }
 
     internal static string ErrorText(string output, string error, int code)
@@ -236,11 +236,11 @@ static class CSwap
             if (JsonSerializer.Deserialize<ErrorEnvelope>(output, Json)?.Error?.Message is { } message) return message;
         }
         catch (JsonException) { }
-        return string.IsNullOrWhiteSpace(error) ? $"O cswap terminou com o código {code}." : error.Trim();
+        return string.IsNullOrWhiteSpace(error) ? string.Format(Strings.CswapExitCode, code) : error.Trim();
     }
 
     static CSwapException NotInstalled() =>
-        new("cswap não encontrado. No PowerShell: uv tool install claude-swap");
+        new(Strings.CswapMissing);
 }
 
 /// Um `cswap login` em andamento. O `claude` que ele chama escreve o link e espera o código na entrada.
@@ -322,18 +322,18 @@ sealed partial class LoginProcess : IDisposable
                 return null;
             }
             return text.Contains("Its login was kept")
-                ? "O navegador entrou na conta que já está em uso. Tente de novo pela janela anônima."
+                ? Strings.LoginSameAccount
                 : null;
         }
-        if (text.Contains("'claude' was not found")) return "Claude Code não encontrado. Instale-o e tente de novo.";
-        if (text.Contains("Another cswap login")) return "Já existe outro login em andamento.";
+        if (text.Contains("'claude' was not found")) return Strings.ClaudeMissing;
+        if (text.Contains("Another cswap login")) return Strings.LoginInProgress;
         if (OtherAccountPattern().Match(text) is { Success: true } other)
-            return $"Você entrou como {other.Groups[1].Value}, que é outra conta. Nada mudou.";
-        if (text.Contains("sign-in did not complete")) return "O login não foi concluído. O código pode ter expirado; tente de novo.";
+            return string.Format(Strings.LoginOtherAccount, other.Groups[1].Value);
+        if (text.Contains("sign-in did not complete")) return Strings.LoginIncomplete;
         if (text.Contains("Could not clear what an earlier sign-in left behind"))
-            return "Um login anterior ficou preso em segundo plano. Reinicie o computador e tente de novo.";
+            return Strings.LoginStuck;
         var error = text.LastIndexOf("Error: ", StringComparison.Ordinal);
-        return error >= 0 ? text[(error + 7)..].Trim() : $"O cswap terminou com o código {process.ExitCode}.";
+        return error >= 0 ? text[(error + 7)..].Trim() : string.Format(Strings.CswapExitCode, process.ExitCode);
     }
 
     /// Encerra também o `claude`, que continuaria esperando o código.
