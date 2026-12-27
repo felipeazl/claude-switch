@@ -26,21 +26,19 @@ switches accounts in one click.
 
 ### 1. Run the installer
 
-Download **[ClaudeSwitch-Setup.exe](https://github.com/felipeazl/claude-switch/releases/latest/download/ClaudeSwitch-Setup.exe)**
-and open it. You don't need to be an administrator.
-
-If you prefer, this command in **PowerShell** downloads and opens the same installer:
+Open **PowerShell** from the Start menu, paste the command and press **Enter**. You don't need to be an administrator.
 
 ```powershell
 irm https://raw.githubusercontent.com/felipeazl/claude-switch/main/instalar.ps1 | iex
 ```
 
-> The installer is not digitally signed yet. If Windows shows **"Windows protected your PC"**,
-> click **More info** and then **Run anyway**.
+A window opens:
+
+<img src="docs/en/install.png" width="432" alt="Installation window, with the language choice, the Start with Windows option and the Install button">
 
 1. Choose the language: English or Portuguese. The Windows language comes selected, or English if Windows uses another one.
 2. Choose whether the app starts with Windows and click **Install**.
-3. At the end, keep **Open Claude Switch** checked and click **Finish**.
+3. At the end, click **Open Claude Switch**.
 
 You can [change the language later](#how-to-use) in the icon's menu. What gets installed:
 
@@ -50,7 +48,10 @@ You can [change the language later](#how-to-use) in the icon's menu. What gets i
 | [uv](https://docs.astral.sh/uv/), if missing | Installs `cswap`, with the Python it uses |
 | [claude-swap](https://github.com/realiti4/claude-swap) (`cswap`) | Stores the accounts, switches the login and reads the usage |
 
-`uv` and `cswap` are downloaded during the installation, so you need an internet connection.
+Everything is downloaded during the installation, so you need an internet connection.
+
+> The app is not digitally signed yet. If **Smart App Control** is on in Windows 11, it may stop
+> the app from opening.
 
 ### 2. Save the first account
 
@@ -166,15 +167,25 @@ shown exactly as `cswap` wrote them.
 
 ## Update
 
-Download and open the installer again, or run the command. Your accounts, options and language are kept.
+Run the install command again. Your accounts, options and language are kept.
 
 If you used Troca Conta, the app's old name, just run the installer too: your account names and options are kept.
 
 ## Uninstall
 
-Open **Settings > Apps** in Windows, find **Claude Switch** and click **Uninstall**.
-It asks whether to also delete the saved accounts and `cswap`. If you choose **No**, they stay on the
-computer for the next installation.
+Run this command in **PowerShell**:
+
+```powershell
+irm https://raw.githubusercontent.com/felipeazl/claude-switch/main/desinstalar.ps1 | iex
+```
+
+Or open **Settings > Apps** in Windows, find **Claude Switch** and click **Uninstall**.
+Both open the same window:
+
+<img src="docs/en/uninstall.png" width="432" alt="Uninstall window, with the option to also delete the saved accounts and the Cancel and Uninstall buttons">
+
+The saved accounts and `cswap` stay on the computer for the next installation, unless you turn on
+**Also delete the saved accounts and cswap**. The account names and options are always removed.
 
 `uv` is not removed, because other programs may use it.
 
@@ -200,15 +211,16 @@ To open the panel with fictional accounts, without `cswap`: `dotnet run -- --dem
 To redo the images in this README in both languages: `dotnet run -- --demo docs`.
 To run the tests: `dotnet test tests`.
 
-To build the installer, with [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 or later:
+To test the installation with your copy, build the package and run the installer, which then uses that package:
 
 ```powershell
 dotnet publish ClaudeSwitch.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o publicado
-& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\ClaudeSwitch.iss
+Compress-Archive publicado\ClaudeSwitch.exe, desinstalar.ps1 publicado\ClaudeSwitch.zip -Force
+powershell -ExecutionPolicy Bypass -File instalar.ps1
 ```
 
-The result is `publicado\ClaudeSwitch-Setup.exe`. To release a version, raise `<Version>` in
-`ClaudeSwitch.csproj` and bring the change to `main`: GitHub Actions tests and publishes the installer.
+To release a version, raise `<Version>` in `ClaudeSwitch.csproj` and bring the change to `main`:
+GitHub Actions tests and publishes `ClaudeSwitch.zip`, which the installer downloads.
 
 | File | What it does |
 |---|---|
@@ -222,12 +234,12 @@ The result is `publicado\ClaudeSwitch-Setup.exe`. To release a version, raise `<
 | `Language.cs` | Picks the language: the saved choice, the Windows one or English |
 | `Strings.resx` and `Strings.pt.resx` | The app's texts in English and Portuguese |
 | `Demo.cs` | The demo panel and the README images |
-| `installer/ClaudeSwitch.iss` | The installer |
-| `instalar.ps1` | The command that downloads and opens the installer |
+| `instalar.ps1` | The install and update window |
+| `desinstalar.ps1` | The uninstall window |
 | `tests/` | Language and installer tests, run on Windows by GitHub Actions |
 
 To add another language, create `Strings.<language>.resx` and add it to `Language.cs`, the menu
-(`Program.cs`), the installer (`installer/ClaudeSwitch.iss`) and `SatelliteResourceLanguages` in the `.csproj`.
+(`Program.cs`), the scripts `instalar.ps1` and `desinstalar.ps1` and `SatelliteResourceLanguages` in the `.csproj`.
 
 ## Credits
 

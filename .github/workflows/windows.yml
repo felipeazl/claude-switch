@@ -16,11 +16,11 @@ jobs:
           dotnet-version: 10.0.x
       - name: Testes de idioma
         run: dotnet test tests
-      - name: Compilar o app e o instalador
+      - name: Compilar o app e montar o pacote
         run: |
           dotnet publish ClaudeSwitch.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o publicado
           if ($LASTEXITCODE) { exit 1 }
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q installer\ClaudeSwitch.iss
+          Compress-Archive publicado\ClaudeSwitch.exe, desinstalar.ps1 publicado\ClaudeSwitch.zip
       - name: Imagens do README
         run: |
           $app = Start-Process publicado\ClaudeSwitch.exe -ArgumentList '--demo', 'imagens' -PassThru
@@ -29,13 +29,22 @@ jobs:
       - name: Instalar, atualizar e desinstalar
         run: .\tests\instalador.ps1
       - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: janelas
+          path: janelas
+      - uses: actions/upload-artifact@v4
         with:
           name: imagens
           path: imagens
       - uses: actions/upload-artifact@v4
         with:
-          name: instalador
-          path: publicado/ClaudeSwitch-Setup.exe
+          name: pacote
+          path: publicado/ClaudeSwitch.zip
+      - name: TEMP fotos
+        if: always()
+        shell: bash
+        run: for f in janelas/*.png; do echo "FOTO $(basename $f) $(base64 -w0 $f)"; done
 
   # Publica quando a <Version> do .csproj chega nova na main. Sem versao nova, nao faz nada.
   publicar:
@@ -48,11 +57,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: instalador
+          name: pacote
       - name: Publicar a versao
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           versao="v$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' ClaudeSwitch.csproj)"
           if gh release view "$versao" > /dev/null 2>&1; then echo "$versao ja foi publicada."; exit 0; fi
-          gh release create "$versao" ClaudeSwitch-Setup.exe --target "$GITHUB_SHA" --title "Claude Switch $versao" --generate-notes
+          gh release create "$versao" ClaudeSwitch.zip --target "$GITHUB_SHA" --title "Claude Switch $versao" --generate-notes
