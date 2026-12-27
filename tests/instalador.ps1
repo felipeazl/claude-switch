@@ -62,6 +62,7 @@ Write-Host '--- Sem janela: quem vem do Troca Conta e escolhe portugues em um Wi
 [void](New-Item "$antiga\Nomes" -Force)
 Set-ItemProperty $antiga AutoSwitch 1
 Set-ItemProperty "$antiga\Nomes" 'ana@example.com' 'Ana'
+if (-not (Test-Path $run)) { [void](New-Item $run -Force) }
 Set-ItemProperty $run TrocaConta 'x'
 Roda "$raiz\instalar.ps1" -Silencioso -Idioma pt
 Confere 'idioma escolhido' (Valor $chave Language) 'pt'
