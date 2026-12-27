@@ -582,8 +582,13 @@ class Panel : Form
     internal Bitmap Snapshot()
     {
         var image = new Bitmap(finalBounds.Width, finalBounds.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+        var area = new Rectangle(Point.Empty, image.Size);
+        // O mesmo buffer que a tela usa: direto no Bitmap, o GDI mistura as bordas do texto com preto.
+        using var screenGraphics = CreateGraphics();
+        using var buffer = BufferedGraphicsManager.Current.Allocate(screenGraphics, area);
+        OnPaint(new PaintEventArgs(buffer.Graphics, area));
         using var g = Graphics.FromImage(image);
-        OnPaint(new PaintEventArgs(g, new Rectangle(Point.Empty, image.Size)));
+        buffer.Render(g);
         return image;
     }
 
