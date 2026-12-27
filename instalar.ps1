@@ -1,11 +1,49 @@
-# Instala o Troca Conta e o que ele precisa, sem administrador.
+# Instala o Claude Switch e o que ele precisa, sem administrador.
 # Pode rodar de novo para atualizar.
 # Textos sem acento de proposito: o PowerShell 5.1 le arquivos sem BOM como ANSI.
 
-function Install-TrocaConta {
+# O app se chamava Troca Conta; leva apelidos, opcoes e o restante para o nome novo.
+function Migra-InstalacaoAntiga {
+    param(
+        [string]$NovaPasta,
+        [string]$PastaAntiga,
+        [string]$AtalhoAntigo,
+        [string]$ChaveRun = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
+        [string]$ChaveAntiga = 'HKCU:\Software\TrocaConta',
+        [string]$ChaveNova = 'HKCU:\Software\ClaudeSwitch'
+    )
+
+    if (Test-Path -Path $ChaveRun) {
+        $antigo = Get-ItemProperty -Path $ChaveRun -Name 'TrocaConta' -ErrorAction SilentlyContinue
+        if ($null -ne $antigo) {
+            $exe = Join-Path $NovaPasta 'ClaudeSwitch.exe'
+            Set-ItemProperty -Path $ChaveRun -Name 'ClaudeSwitch' -Value ('"' + $exe + '"')
+            Remove-ItemProperty -Path $ChaveRun -Name 'TrocaConta'
+        }
+    }
+
+    if (Test-Path -Path $ChaveAntiga) {
+        if (-not (Test-Path -Path $ChaveNova)) {
+            Copy-Item -Path $ChaveAntiga -Destination $ChaveNova -Recurse
+        }
+        if (Test-Path -Path $ChaveNova) {
+            Remove-Item -Path $ChaveAntiga -Recurse -Force
+        }
+    }
+
+    if (Test-Path -Path $AtalhoAntigo) {
+        Remove-Item -Path $AtalhoAntigo -Force
+    }
+
+    if (Test-Path -Path $PastaAntiga) {
+        Remove-Item -Path $PastaAntiga -Recurse -Force
+    }
+}
+
+function Install-ClaudeSwitch {
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
-    $destino = Join-Path $env:LOCALAPPDATA 'Programs\TrocaConta'
+    $destino = Join-Path $env:LOCALAPPDATA 'Programs\ClaudeSwitch'
     $temporario = $null
 
     function Passo($texto) { Write-Host "`n==> $texto" -ForegroundColor Cyan }
@@ -48,11 +86,11 @@ function Install-TrocaConta {
         if (Tem-Sdk) { Write-Host 'Ja instalado.' } else { Instala-Winget 'Microsoft.DotNet.SDK.10' }
         if (-not (Tem-Sdk)) { throw 'O SDK do .NET foi instalado, mas nao apareceu no PATH. Abra outro PowerShell e rode de novo.' }
 
-        Passo '4/5 Troca Conta'
-        if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'TrocaConta.csproj'))) {
+        Passo '4/5 Claude Switch'
+        if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'ClaudeSwitch.csproj'))) {
             $fonte = $PSScriptRoot
         } else {
-            $temporario = Join-Path ([IO.Path]::GetTempPath()) ("TrocaConta-" + [Guid]::NewGuid().ToString('N'))
+            $temporario = Join-Path ([IO.Path]::GetTempPath()) ("ClaudeSwitch-" + [Guid]::NewGuid().ToString('N'))
             New-Item -ItemType Directory $temporario | Out-Null
             $zip = Join-Path $temporario 'fonte.zip'
             Invoke-WebRequest -UseBasicParsing 'https://github.com/felipeazl/claude-switch/archive/refs/heads/main.zip' -OutFile $zip
@@ -60,20 +98,27 @@ function Install-TrocaConta {
             $fonte = Join-Path $temporario 'claude-switch-main'
         }
         # O Windows nao deixa substituir o .exe aberto.
-        Get-Process TrocaConta -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru | Wait-Process
-        dotnet publish (Join-Path $fonte 'TrocaConta.csproj') -c Release --use-current-runtime --no-self-contained '-p:PublishSingleFile=true' -o $destino
-        Confere 'compilar o Troca Conta'
+        foreach ($nome in @('ClaudeSwitch', 'TrocaConta')) {
+            Get-Process -Name $nome -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru | Wait-Process
+        }
+        dotnet publish (Join-Path $fonte 'ClaudeSwitch.csproj') -c Release --use-current-runtime --no-self-contained '-p:PublishSingleFile=true' -o $destino
+        Confere 'compilar o Claude Switch'
+
+        # So depois de compilar: leva a instalacao antiga para o nome novo.
+        $pastaAntiga = Join-Path $env:LOCALAPPDATA 'Programs\TrocaConta'
+        $atalhoAntigo = Join-Path ([Environment]::GetFolderPath('Programs')) 'Troca Conta.lnk'
+        Migra-InstalacaoAntiga -NovaPasta $destino -PastaAntiga $pastaAntiga -AtalhoAntigo $atalhoAntigo
 
         Passo '5/5 Atalho no menu Iniciar'
-        $exe = Join-Path $destino 'TrocaConta.exe'
+        $exe = Join-Path $destino 'ClaudeSwitch.exe'
         $atalho = (New-Object -ComObject WScript.Shell).CreateShortcut(
-            (Join-Path ([Environment]::GetFolderPath('Programs')) 'Troca Conta.lnk'))
+            (Join-Path ([Environment]::GetFolderPath('Programs')) 'Claude Switch.lnk'))
         $atalho.TargetPath = $exe
         $atalho.WorkingDirectory = $destino
         $atalho.Save()
         Start-Process $exe -ArgumentList '--abrir'
 
-        Write-Host "`nPronto! O Troca Conta esta na bandeja, perto do relogio (veja tambem na setinha ^)." -ForegroundColor Green
+        Write-Host "`nPronto! O Claude Switch esta na bandeja, perto do relogio (veja tambem na setinha ^)." -ForegroundColor Green
         if (-not (Existe claude)) {
             Write-Warning 'O Claude Code nao foi encontrado. Instale-o e faca login: https://code.claude.com'
         }
@@ -83,4 +128,4 @@ function Install-TrocaConta {
     }
 }
 
-Install-TrocaConta
+Install-ClaudeSwitch

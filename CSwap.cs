@@ -1,38 +1,59 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace TrocaConta;
+namespace ClaudeSwitch;
 
 // Só os campos de `cswap list --json` que o app mostra.
 record AccountList(List<Account> Accounts);
 record Account(int Number, string Email, bool Active, string UsageStatus,
-    Usage? Usage, Usage? LastGoodUsage, string? Alias, Plan? Plan, string? UsageError)
+    Usage? Usage, Usage? LastGoodUsage, string? Alias, Plan? Plan, string? UsageError,
+    string? OrganizationName = null, string? OrganizationUuid = null)
 {
     /// Nome escolhido no app; fica só neste computador.
     public string? Nickname { get; init; }
-    public string Name => !string.IsNullOrEmpty(Nickname) ? Nickname : !string.IsNullOrEmpty(Alias) ? Alias : Email;
+    /// O mesmo e-mail aparece em mais de uma conta; o nome padrão ganha a organização.
+    public bool RepeatedEmail { get; init; }
+    public string OrganizationLabel => string.IsNullOrWhiteSpace(OrganizationName) ? "pessoal" : OrganizationName;
+    public string Name => !string.IsNullOrEmpty(Nickname) ? Nickname
+        : !string.IsNullOrEmpty(Alias) ? Alias
+        : RepeatedEmail ? $"{Email} ({OrganizationLabel})"
+        : Email;
     public Usage? Shown => Usage ?? LastGoodUsage;
     public bool IsStale => Usage is null && LastGoodUsage is not null;
     public bool NeedsLogin => UsageStatus is "relogin_required" or "no_credentials";
+    public bool ForeignCredential => UsageStatus is "foreign_credential";
     public string StatusText => UsageStatus switch
     {
-        "relogin_required" => "O login expirou. Clique para entrar de novo.",
-        "no_credentials" => "Sem login salvo. Clique para entrar.",
+        "relogin_required" => "O login expirou.",
+        "no_credentials" => "Sem login salvo.",
         "token_expired" => "Token expirado; o cswap vai renová-lo.",
         "api_key" => "Chave de API: sem limites de assinatura.",
-        "foreign_credential" => "O login ativo é de outra conta. Troque de novo.",
+        "foreign_credential" => "O login em uso é de outra conta.",
         _ => UsageError is null ? "Uso indisponível no momento." : $"Uso indisponível ({UsageError}).",
     };
 }
 record Plan(string? Label);
-record Usage(Window? FiveHour, Window? SevenDay, List<Window>? Scoped);
+record Usage(Window? FiveHour, Window? SevenDay, List<Window>? Scoped, Spend? Spend = null, Rejected? Rejected = null);
 record Window(double? Pct, DateTimeOffset? ResetsAt, string? Name)
 {
     // Depois do reset, a porcentagem lida é da janela que já acabou.
     public bool HasReset => ResetsAt <= DateTimeOffset.Now;
     public double? CurrentPct => HasReset ? null : Pct;
+}
+record Spend(double? Used, double? Limit, double? Pct, string? Currency, DateTimeOffset? ResetsAt)
+{
+    public bool HasReset => ResetsAt <= DateTimeOffset.Now;
+    public double? CurrentPct => HasReset ? null : Pct;
+}
+record Rejected(double? RetryAfterS, DateTimeOffset? ResetsAt)
+{
+    /// Quando a leitura foi feita; `retryAfterS` é relativo a ela.
+    public DateTimeOffset? ObservedAt { get; init; }
+    public DateTimeOffset? ReleaseAt =>
+        ResetsAt ?? (RetryAfterS is { } seconds ? (ObservedAt ?? DateTimeOffset.Now).AddSeconds(seconds) : null);
 }
 record SwitchResult(bool Switched, string? Message);
 record ErrorEnvelope(ErrorDetail? Error);
@@ -44,6 +65,12 @@ class CSwapException(string message) : Exception(message);
 static class CSwap
 {
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// O programa de teste aponta para um `cswap` falso; em uso normal fica nulo e vale o Locate().
+    internal static string? ExecutablePath { get; set; }
+
+    /// O programa de teste troca para provar em que thread o processo nasce.
+    internal static Func<ProcessStartInfo, Process> StartProcess { get; set; } = static info => Process.Start(info)!;
 
     public static string? Locate()
     {
@@ -59,8 +86,23 @@ static class CSwap
     {
         var (code, output, error) = await RunAsync("list", "--json");
         if (code != 0) throw new CSwapException(ErrorText(output, error, code));
-        return Parse<AccountList>(output).Accounts;
+        var accounts = Parse<AccountList>(output).Accounts;
+        var repeated = accounts.GroupBy(a => a.Email)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet();
+        var observedAt = DateTimeOffset.Now;
+        return [.. accounts.Select(a => a with
+        {
+            RepeatedEmail = repeated.Contains(a.Email),
+            Usage = ObservedAt(a.Usage, observedAt),
+            LastGoodUsage = ObservedAt(a.LastGoodUsage, observedAt),
+        })];
     }
+
+    // Ancora o `retryAfterS` de `rejected` no momento da leitura.
+    static Usage? ObservedAt(Usage? usage, DateTimeOffset at) =>
+        usage?.Rejected is { } rejected ? usage with { Rejected = rejected with { ObservedAt = at } } : usage;
 
     public static async Task<SwitchResult> SwitchAsync(int number)
     {
@@ -73,27 +115,33 @@ static class CSwap
     public static async Task AutoOnceAsync()
     {
         var (code, output, error) = await RunAsync("auto", "--once", "--json");
-        if (code is not (0 or 2 or 3)) throw new CSwapException("Troca automática: " + ErrorText(output, error, code));
+        if (code is not (0 or 2 or 3)) throw new CSwapException(AutoErrorText(output, error, code));
     }
 
-    /// Abre a janela do Claude Desktop desta conta (ou a traz para a frente).
-    /// Devolve um aviso para mostrar, ou null se não há nada a dizer.
-    public static async Task<string?> OpenDesktopAsync(Account account)
+    /// Mensagem do último evento `error` do JSONL do `auto`, ou null se não houver.
+    public static string? AutoErrorMessage(string output)
     {
-        var (code, output, error) = await RunAsync("desktop", account.Number.ToString());
-        // Este comando não tem --json: os casos conhecidos são reconhecidos pelo texto.
-        if (code != 0)
-            throw new CSwapException(output.Contains("did not use the folder")
-                ? "Esta versão do Claude Desktop não aceita janelas separadas por conta."
-                : error.Contains("no launcher at")
-                ? "Claude Desktop não encontrado em %LOCALAPPDATA%\\AnthropicClaude. A versão MSIX não é compatível."
-                : ErrorText(output, error, code));
-        if (output.Contains("Sign in there as"))
-            return $"Entre nessa janela como {account.Email}. Prefira e-mail e a opção \"Log in with code\".";
-        if (output.Contains("Last signed in as"))
-            return $"O último login nessa janela foi de outra conta, não de {account.Email}.";
-        return null;
+        string? message = null;
+        foreach (var line in output.Split('\n'))
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var root = doc.RootElement;
+                if (root.ValueKind == JsonValueKind.Object &&
+                    root.TryGetProperty("event", out var ev) && ev.ValueKind == JsonValueKind.String &&
+                    ev.GetString() == "error" &&
+                    root.TryGetProperty("message", out var msg) && msg.ValueKind == JsonValueKind.String)
+                    message = msg.GetString();
+            }
+            catch (JsonException) { }
+        }
+        return message;
     }
+
+    public static string AutoErrorText(string output, string error, int code) =>
+        "Troca automática: " + (AutoErrorMessage(output) ?? ErrorText(output, error, code));
 
     /// Salva a conta em que o Claude Code está logado agora.
     public static async Task AddCurrentAsync()
@@ -108,36 +156,45 @@ static class CSwap
     public static async Task RemoveAsync(int number)
     {
         var (code, output, error) = await RunAsync("remove", number.ToString(), "--yes");
-        if (code != 0) throw new CSwapException(ErrorText(output, error, code));
+        if (code == 0) return;
+        if (output.Contains("A Claude Desktop window is open") || error.Contains("A Claude Desktop window is open"))
+            throw new CSwapException("Feche a janela do Claude Desktop desta conta (File > Exit) e tente de novo.");
+        throw new CSwapException(ErrorText(output, error, code));
     }
 
     /// Inicia `cswap login`. A entrada fica aberta para receber o código.
     public static LoginProcess StartLogin(int? number) =>
-        new(Process.Start(StartInfo(number is null ? ["login"] : ["login", number.Value.ToString()]))!);
+        new(StartProcess(StartInfo(number is null ? ["login"] : ["login", number.Value.ToString()])));
 
-    static async Task<(int Code, string Output, string Error)> RunAsync(params string[] args)
+    internal static async Task<(int Code, string Output, string Error)> RunAsync(params string[] args)
     {
-        using var process = Process.Start(StartInfo(args))!;
-        process.StandardInput.Close();
-        // As duas saídas são lidas juntas para uma não travar a outra.
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        try
+        // Criar o processo pode travar dezenas de ms; fica fora da thread da tela.
+        var (process, output, error) = await Task.Run(() =>
         {
-            await process.WaitForExitAsync(timeout.Token);
-        }
-        catch (OperationCanceledException)
+            var started = StartProcess(StartInfo(args));
+            started.StandardInput.Close();
+            // As duas saídas são lidas juntas para uma não travar a outra.
+            return (started, started.StandardOutput.ReadToEndAsync(), started.StandardError.ReadToEndAsync());
+        });
+        using (process)
         {
-            process.Kill(entireProcessTree: true);
-            throw new CSwapException("O cswap demorou demais para responder.");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill(entireProcessTree: true);
+                throw new CSwapException("O cswap demorou demais para responder.");
+            }
+            return (process.ExitCode, await output, await error);
         }
-        return (process.ExitCode, await output, await error);
     }
 
     static ProcessStartInfo StartInfo(string[] args)
     {
-        var info = new ProcessStartInfo(Locate() ?? throw NotInstalled(), args)
+        var info = new ProcessStartInfo(ExecutablePath ?? Locate() ?? throw NotInstalled(), args)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -157,8 +214,8 @@ static class CSwap
         return info;
     }
 
-    // Variáveis CLAUDE_*/ANTHROPIC_* herdadas apontariam o cswap para outro perfil.
-    static void CleanEnvironment(ProcessStartInfo info)
+    // Variáveis CLAUDE_*/ANTHROPIC_* herdadas apontariam o cswap (ou o Desktop) para outro perfil.
+    internal static void CleanEnvironment(ProcessStartInfo info)
     {
         foreach (var key in info.Environment.Keys.ToList())
             if (key.StartsWith("CLAUDE", StringComparison.OrdinalIgnoreCase) ||
@@ -172,7 +229,7 @@ static class CSwap
         catch (JsonException) { throw new CSwapException("Não entendi a resposta do cswap."); }
     }
 
-    static string ErrorText(string output, string error, int code)
+    internal static string ErrorText(string output, string error, int code)
     {
         try
         {
@@ -189,9 +246,13 @@ static class CSwap
 /// Um `cswap login` em andamento. O `claude` que ele chama escreve o link e espera o código na entrada.
 sealed partial class LoginProcess : IDisposable
 {
+    /// O programa de teste troca para simular a falha do Job Object.
+    internal static Func<Process, IntPtr> AttachJob { get; set; } = AttachToJob;
+
     readonly Process process;
     readonly StringBuilder output = new();
     readonly Task readers;
+    IntPtr job;
     int sentAt;
 
     public event Action? Changed;
@@ -212,6 +273,8 @@ sealed partial class LoginProcess : IDisposable
     public LoginProcess(Process process)
     {
         this.process = process;
+        try { job = AttachJob(process); }
+        catch (Exception) { job = IntPtr.Zero; } // Sem o job o login funciona; só não cai junto com o app.
         readers = Task.WhenAll(ReadAsync(process.StandardOutput), ReadAsync(process.StandardError));
     }
 
@@ -267,6 +330,8 @@ sealed partial class LoginProcess : IDisposable
         if (OtherAccountPattern().Match(text) is { Success: true } other)
             return $"Você entrou como {other.Groups[1].Value}, que é outra conta. Nada mudou.";
         if (text.Contains("sign-in did not complete")) return "O login não foi concluído. O código pode ter expirado; tente de novo.";
+        if (text.Contains("Could not clear what an earlier sign-in left behind"))
+            return "Um login anterior ficou preso em segundo plano. Reinicie o computador e tente de novo.";
         var error = text.LastIndexOf("Error: ", StringComparison.Ordinal);
         return error >= 0 ? text[(error + 7)..].Trim() : $"O cswap terminou com o código {process.ExitCode}.";
     }
@@ -274,11 +339,73 @@ sealed partial class LoginProcess : IDisposable
     /// Encerra também o `claude`, que continuaria esperando o código.
     public void Cancel()
     {
+        var jobHandle = job;
+        if (jobHandle != IntPtr.Zero) TerminateJobObject(jobHandle, 1);
         try { process.Kill(entireProcessTree: true); }
         catch (InvalidOperationException) { }
     }
 
-    public void Dispose() => process.Dispose();
+    public void Dispose()
+    {
+        var jobHandle = Interlocked.Exchange(ref job, IntPtr.Zero);
+        if (jobHandle != IntPtr.Zero) CloseHandle(jobHandle);
+        process.Dispose();
+    }
+
+    // O Job Object com KILL_ON_JOB_CLOSE: se o app morrer à força, o Windows fecha o handle e cai a árvore toda.
+    static IntPtr AttachToJob(Process process)
+    {
+        var job = CreateJobObject(IntPtr.Zero, null);
+        if (job == IntPtr.Zero) return IntPtr.Zero;
+        try
+        {
+            var info = new JobExtendedLimit { Basic = new JobBasicLimit { LimitFlags = JobLimitKillOnClose } };
+            if (SetInformationJobObject(job, JobExtendedLimitInfo, ref info, Marshal.SizeOf<JobExtendedLimit>())
+                && AssignProcessToJobObject(job, process.Handle))
+                return job;
+        }
+        catch (Exception) { }
+        CloseHandle(job);
+        return IntPtr.Zero;
+    }
+
+    const int JobExtendedLimitInfo = 9;
+    const uint JobLimitKillOnClose = 0x2000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct JobBasicLimit
+    {
+        public long PerProcessUserTimeLimit, PerJobUserTimeLimit;
+        public uint LimitFlags;
+        public UIntPtr MinimumWorkingSetSize, MaximumWorkingSetSize;
+        public uint ActiveProcessLimit;
+        public UIntPtr Affinity;
+        public uint PriorityClass, SchedulingClass;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct JobExtendedLimit
+    {
+        public JobBasicLimit Basic;
+        public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount,
+            ReadTransferCount, WriteTransferCount, OtherTransferCount;
+        public UIntPtr ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr CreateJobObject(IntPtr attributes, string? name);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool SetInformationJobObject(IntPtr job, int infoClass, ref JobExtendedLimit info, int size);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool TerminateJobObject(IntPtr job, uint exitCode);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool CloseHandle(IntPtr handle);
 
     [GeneratedRegex(@"https://[^\s""'<>\x07\x1b]*oauth/authorize[^\s""'<>\x07\x1b]*(?=[\s\x07\x1b])")]
     private static partial Regex LinkPattern();
