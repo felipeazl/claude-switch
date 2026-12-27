@@ -8,7 +8,7 @@ permissions:
 jobs:
   testes:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -16,26 +16,43 @@ jobs:
           dotnet-version: 10.0.x
       - name: Testes de idioma
         run: dotnet test tests
-      - name: Imagens do README, com o .exe publicado como no instalador
+      - name: Compilar o app e o instalador
         run: |
-          dotnet publish ClaudeSwitch.csproj -c Release --use-current-runtime --no-self-contained -p:PublishSingleFile=true -o publicado
+          dotnet publish ClaudeSwitch.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o publicado
           if ($LASTEXITCODE) { exit 1 }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q installer\ClaudeSwitch.iss
+      - name: Imagens do README
+        run: |
           $app = Start-Process publicado\ClaudeSwitch.exe -ArgumentList '--demo', 'imagens' -PassThru
           if (-not $app.WaitForExit(60000)) { $app.Kill(); throw 'A demonstracao nao terminou.' }
           if ((Get-ChildItem imagens -Recurse -Filter *.png).Count -ne 10) { throw 'Faltam imagens.' }
+      - name: Instalar, atualizar e desinstalar
+        run: .\tests\instalador.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: imagens
           path: imagens
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador
+          path: publicado/ClaudeSwitch-Setup.exe
 
-  instalador:
-    runs-on: windows-latest
-    timeout-minutes: 20
+  # Publica quando a <Version> do .csproj chega nova na main. Sem versao nova, nao faz nada.
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    needs: testes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/download-artifact@v4
         with:
-          dotnet-version: 10.0.x
-      - uses: astral-sh/setup-uv@v6
-      - name: Instalar, migrar e atualizar
-        run: .\tests\instalador.ps1
+          name: instalador
+      - name: Publicar a versao
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versao="v$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' ClaudeSwitch.csproj)"
+          if gh release view "$versao" > /dev/null 2>&1; then echo "$versao ja foi publicada."; exit 0; fi
+          gh release create "$versao" ClaudeSwitch-Setup.exe --target "$GITHUB_SHA" --title "Claude Switch $versao" --generate-notes
