@@ -1,164 +1,177 @@
 # Claude Switch
 
-App para a bandeja do Windows que mostra quanto você já usou de cada conta do
-Claude Code e troca de conta com um clique.
+**English** · [Português](README.pt-BR.md)
 
-| Tema claro | Tema escuro |
+Windows tray app that shows how much of each Claude Code account you have used and
+switches accounts in one click.
+
+| Light theme | Dark theme |
 |:---:|:---:|
-| <img src="docs/painel-claro.png" width="340" alt="Painel no tema claro com duas contas, barras de sessão e semana, botões Usar esta conta e Abrir no Desktop, e menu ⋯"> | <img src="docs/painel-escuro.png" width="340" alt="O mesmo painel no tema escuro"> |
+| <img src="docs/en/panel-light.png" width="340" alt="Panel in the light theme with two accounts, session and week bars, Use this account and Open in Desktop buttons, and a ⋯ menu"> | <img src="docs/en/panel-dark.png" width="340" alt="The same panel in the dark theme"> |
 
-<sub>Dados de exemplo, com contas fictícias. No Windows, a fonte e os detalhes podem variar.</sub>
+<sub>Sample data with fictional accounts.</sub>
 
-- Uso da sessão (5 h), da semana, de cada modelo (ex.: **Semana · Fable**) e dos créditos extras de cada conta, com o tempo até liberar.
-- Cadastro das contas pelo próprio painel, sem terminal e sem janelas separadas.
-- Troca manual pelo botão **Usar esta conta**, ou automática perto do limite.
-- Abre o Claude Desktop de cada conta: a conta que você já usa no Desktop normal ou uma janela separada, com login e lista de conversas próprios.
+- Usage for the session (5h), the week, each model (e.g. **Week · Fable**) and extra usage of each account, with the time until it resets.
+- Add accounts in the panel itself, with no terminal and no extra windows.
+- Switch by hand with **Use this account**, or automatically near the limit.
+- Open Claude Desktop for each account: the account you already use in the regular Desktop, or a separate window with its own login and conversation list.
+- In English or Portuguese, following Windows or your own choice.
 
-> **Versão inicial.** Testada no Windows 11 com contas Pro e Team. Se algo falhar, abra uma [issue](https://github.com/felipeazl/claude-switch/issues).
+> **Early version.** Tested on Windows 11 with Pro and Team accounts. If something fails, open an [issue](https://github.com/felipeazl/claude-switch/issues).
 
-## Instalação
+## Install
 
-**Antes de começar:** você precisa do Windows 10 ou 11 e do
-[Claude Code](https://code.claude.com) instalado e logado em uma das contas.
+**Before you start:** you need Windows 10 or 11 and
+[Claude Code](https://code.claude.com), installed and signed in to one of your accounts.
 
-### 1. Rode o instalador
+### 1. Run the installer
 
-Abra o **PowerShell** (não precisa ser como administrador) e cole:
+Open **PowerShell** (no need to run it as administrator) and paste:
 
 ```powershell
 irm https://raw.githubusercontent.com/felipeazl/claude-switch/main/instalar.ps1 | iex
 ```
 
-O [script](instalar.ps1) instala só o que faltar:
+The first time, the installer asks for the language:
 
-| O quê | Para quê |
+- **Enter:** same as Windows. Portuguese if Windows is in Portuguese, English for any other language.
+- **1:** Portuguese.
+- **2:** English.
+
+You can [change it later](#how-to-use) in the icon's menu. The [script](instalar.ps1) installs only what is missing:
+
+| What | Why |
 |---|---|
-| [uv](https://docs.astral.sh/uv/) | Instalar o `cswap`, com o Python que ele usa |
-| [claude-swap](https://github.com/realiti4/claude-swap) (`cswap`) | Guardar as contas, trocar o login e ler o uso |
-| SDK do .NET 10 | Compilar o app no seu computador |
-| Claude Switch | Em `%LOCALAPPDATA%\Programs\ClaudeSwitch`, com atalho no menu Iniciar |
+| [uv](https://docs.astral.sh/uv/) | Installs `cswap`, with the Python it uses |
+| [claude-swap](https://github.com/realiti4/claude-swap) (`cswap`) | Stores the accounts, switches the login and reads the usage |
+| .NET 10 SDK | Builds the app on your computer |
+| Claude Switch | In `%LOCALAPPDATA%\Programs\ClaudeSwitch`, with a Start menu shortcut |
 
-O Windows pode pedir sua confirmação para instalar o SDK do .NET.
+Windows may ask you to confirm the .NET SDK installation.
 
-No fim, o painel do app abre sozinho. O terminal não é mais necessário.
+At the end, the app panel opens by itself. You no longer need the terminal.
 
-### 2. Salve a primeira conta
+### 2. Save the first account
 
-Na primeira vez, o painel mostra **Salvar a conta em uso** (a conta já logada no Claude Code) e **Adicionar conta**. Clique em **Salvar a conta em uso**.
+The first time, the panel shows **Save the account in use** (the one already signed in to Claude Code) and **Add account**. Click **Save the account in use**.
 
-<img src="docs/primeira-vez.png" width="340" alt="Painel sem contas, com as opções Salvar a conta em uso e Adicionar conta">
+<img src="docs/en/first-run.png" width="340" alt="Panel with no accounts, showing Save the account in use and Add account">
 
-### 3. Adicione a outra conta
+### 3. Add the other account
 
-Clique em **Adicionar conta** no painel. O login abre dentro dele:
+Click **Add account** in the panel. The sign-in opens inside it:
 
-1. Clique em **Abrir janela anônima** e entre na outra conta — ou em **Copiar link** e abra o link você mesmo.
-2. Copie o código que a página mostrar, cole no campo **Cole o código** e clique em **Entrar**.
+1. Click **Open private window** and sign in to the other account, or click **Copy link** and open the link yourself.
+2. Copy the code shown on the page, paste it under **Paste the code** and click **Sign in**.
 
-O painel continua aberto enquanto você usa o navegador; **Voltar** ou **Esc** cancela o login. Se o código vier incompleto, a mensagem pede para copiar tudo de novo; em erro, **Tentar de novo** recomeça. Para uma conta que expirou, use **Entrar de novo** no cartão dela: a mesma tela abre, já com o e-mail certo.
+The panel stays open while you use the browser; the back arrow or **Esc** cancels the sign-in. If the code is incomplete, a message asks you to copy all of it again; after an error, **Try again** starts over. For an account whose login has expired, use **Sign in again** on its card: the same screen opens, with the right email.
 
-<img src="docs/adicionar-conta.png" width="340" alt="Tela de adicionar conta no painel, com os botões Abrir janela anônima e Copiar link, e o campo para colar o código">
+<img src="docs/en/add-account.png" width="340" alt="Add account screen in the panel, with the Open private window and Copy link buttons and the field to paste the code">
 
-> Não use `/logout` no Claude Code para trocar de conta: isso pode invalidar o
-> login salvo.
+> Don't use `/logout` in Claude Code to switch accounts: it may invalidate the
+> saved login.
 
-### Onde fica o app
+### Where to find the app
 
-Clique no ícone <img src="docs/icone.png" width="17" alt="Ícone do Claude Switch com a barra de uso"> perto do relógio para abrir o painel. Se ele não
-aparecer, procure na setinha **^** e arraste-o para a barra.
+Click the <img src="docs/icone.png" width="17" alt="Claude Switch icon with the usage bar"> icon near the clock to open the panel. If you
+don't see it, look under the **^** arrow and drag it to the taskbar.
 
-## Como usar
+## How to use
 
-| Para | Faça |
+| To | Do this |
 |---|---|
-| Trocar de conta | Clique no botão **Usar esta conta** do cartão (o cartão em uso não troca) |
-| Ver o uso sem abrir o painel | Olhe o ícone: ele mostra a barra e a maior porcentagem da conta ativa, entre sessão e semana |
-| Ver mais contas | Role a lista de contas com a roda do mouse; as opções ficam fixas embaixo |
-| Trocar sozinho | Ligue **Trocar ao chegar no limite** (90%, regra do `cswap`) |
-| Abrir junto com o Windows | Ligue **Iniciar com o Windows** |
-| Atualizar agora | Clique no ícone de atualizar no cabeçalho |
-| Adicionar outra conta | Clique em **Adicionar conta** no painel (ou **Adicionar outra conta…** no menu do ícone) e faça o login na mesma tela |
-| Entrar de novo numa conta | Clique em **Entrar de novo** no cartão dela; a tela de login abre no painel |
-| Dar um nome a uma conta | Clique em **⋯** no cartão, escolha **Renomear**, digite o nome (até 40 caracteres; em branco usa o e-mail) e clique em **Salvar** |
-| Tirar uma conta do app | Clique em **⋯** no cartão, escolha **Remover** e confirme em **Remover conta** no painel; **Cancelar** é o foco inicial |
-| Abrir o Claude Desktop de uma conta | Clique em **Abrir no Desktop** no cartão. Na primeira vez o app pergunta se a conta já está no seu Claude Desktop: **Sim, abrir o normal** abre o Desktop normal; **Não, janela separada** abre uma janela à parte |
-| Trocar a conta do Desktop normal | Clique em **⋯** no cartão e escolha **Usar o Desktop normal**; para a conta voltar à janela separada, escolha **Usar janela separada** |
-| Andar pelo painel sem o mouse | **Tab** e **Shift+Tab** percorrem os campos e botões; **Enter** ou **Espaço** acionam; **Esc** volta da tela interna ou fecha o painel |
-| Sair do app | Clique com o botão direito no ícone ao lado do relógio e escolha **Sair** |
+| Switch accounts | Click **Use this account** on the card (the card in use doesn't switch) |
+| Switch without opening the panel | Right-click the icon and pick the account |
+| See the usage without opening the panel | Look at the icon: its bar shows the highest percentage of the active account, between session and week |
+| See more accounts | Scroll the account list with the mouse wheel; the options stay fixed at the bottom |
+| Switch automatically | Turn on **Switch near the limit** (90%, a `cswap` rule) |
+| Open with Windows | Turn on **Start with Windows** |
+| Refresh now | Click the refresh icon in the header |
+| Add another account | Click **Add account** in the panel (or **Add another account…** in the icon's menu) and sign in on the same screen |
+| Sign in to an account again | Click **Sign in again** on its card; the sign-in screen opens in the panel |
+| Name an account | Click **⋯** on the card, choose **Rename**, type the name (up to 40 characters; leave it blank to use the email) and click **Save** |
+| Remove an account from the app | Click **⋯** on the card, choose **Remove** and confirm with **Remove account** in the panel; **Cancel** has the initial focus |
+| Open an account's Claude Desktop | Click **Open in Desktop** on the card. The first time, the app asks whether the account is already in your Claude Desktop: **Yes, open regular** opens the regular Desktop; **No, separate window** opens a separate one |
+| Change the regular Desktop account | Click **⋯** on the card and choose **Use the regular Desktop**; to send the account back to a separate window, choose **Use a separate window** |
+| Use the panel without a mouse | **Tab** and **Shift+Tab** move through fields and buttons; **Enter** or **Space** activates them; **Esc** goes back or closes the panel |
+| Change the language | Right-click the icon, open **Idioma / Language** and choose **Automatic**, **Português** or **English**. It changes right away |
+| Quit the app | Right-click the icon near the clock and choose **Quit** |
 
-**Usar esta conta** troca o Claude Code do terminal e do VS Code e não muda o Desktop. **Abrir no Desktop** abre o Claude Desktop de cada conta; a lista de conversas é própria de cada conta. Na primeira vez em uma janela separada, entre nela com o e-mail da conta e prefira **Log in with code**: o link do e-mail pode abrir o seu Desktop normal.
+**Use this account** switches Claude Code in the terminal and in VS Code, and doesn't change the Desktop. **Open in Desktop** opens each account's Claude Desktop, with its own conversation list. The first time in a separate window, sign in with the account's email and prefer **Log in with code**: the email link may open your regular Desktop.
 
-As cores indicam o uso: terracota até 75%, amarelo de 75% a 90% e vermelho a partir de
-90%, na barra e, a partir de 75%, no número. A conta em uso tem borda terracota e a segunda
-linha começa com **Em uso** em destaque; nela vêm, nesta ordem, o plano, "leitura antiga", a
-organização (quando o e-mail se repete e há nome escolhido) e o e-mail (só com nome escolhido).
-O corte com reticências atinge o fim, sem cortar **Em uso** nem o plano; sem detalhes, a conta
-em uso mostra só **Em uso** e a fora de uso mostra **Conta N**. Erros e ações como
-**Entrar de novo** e **Restaurar login** aparecem em destaque.
+The colors show the usage: terracotta up to 75%, yellow from 75% to 90% and red from 90%, on
+the bar and, from 75%, on the number. The account in use has a terracotta border, and its
+second line starts with a highlighted **In use**, followed by the plan, "old reading", the
+organization (when the email is repeated and you chose a name) and the email (only when you chose
+a name). Long lines are cut at the end with an ellipsis. With no details, an account that is not
+in use shows **Account N**. Errors and actions such as **Sign in again** and **Restore login**
+are highlighted.
 
-Cada cartão mostra só os limites que o `cswap` informar: sessão, semana, cada modelo
-(**Semana · Fable**), **Créditos extras** (ex.: "US$ 50,04 de US$ 50,00", com o tempo até liberar
-quando houver) e, se houver um pedido recusado por limite, a linha **Limite atingido** com o
-tempo até liberar. O tempo nunca mostra segundos: abaixo de 1 minuto aparece "Libera em menos
-de 1 min". O ícone da bandeja continua usando só sessão e semana.
+Each card shows only the limits that `cswap` reports: session, week, each model
+(**Week · Fable**), **Extra usage** (e.g. "US$ 50.04 of US$ 50.00", with the time until it resets,
+if any) and, if a request was refused because of a limit, a **Limit reached** line with the time until it
+resets. Times never show seconds: under 1 minute you see "Resets in less than 1 min". The tray icon
+uses only the session and the week.
 
-### Onde a troca vale
+### Where the switch applies
 
-- **Terminal e extensão do VS Code:** o **Usar esta conta** troca o Claude Code do terminal e do VS Code, normalmente já na próxima mensagem. Não muda o Desktop.
-- **Claude Desktop:** cada conta tem o seu próprio Claude Desktop, com login e lista de conversas independentes. O **Abrir no Desktop** abre o Desktop normal para a conta que você já usa nele e uma janela separada para as outras. Na primeira vez em uma janela separada, entre com o e-mail da conta e prefira **Log in with code**.
+- **Terminal and VS Code extension:** **Use this account** switches Claude Code in both, usually from the next message on. It doesn't change the Desktop.
+- **Claude Desktop:** each account has its own, with an independent login and conversation list. **Open in Desktop** opens the regular Desktop for the account you already use there and a separate window for the others.
 
-O botão **Abrir no Desktop** aparece com o Claude Desktop instalado por usuário (`%LOCALAPPDATA%\AnthropicClaude\claude.exe`) ou com a versão MSIX (`%LOCALAPPDATA%\Microsoft\WindowsApps\claude-desktop.exe`). Na MSIX, o app usa o argumento `--user-data-dir`, um recurso não documentado pela Anthropic que pode mudar em versões futuras. Contas que usam chave de API não têm o botão.
+The **Open in Desktop** button appears when Claude Desktop is installed per user (`%LOCALAPPDATA%\AnthropicClaude\claude.exe`) or as MSIX (`%LOCALAPPDATA%\Microsoft\WindowsApps\claude-desktop.exe`). With MSIX, the app uses the `--user-data-dir` argument, which Anthropic doesn't document and may change in future versions. Accounts that use an API key don't have the button.
 
-## Problemas comuns
+## Troubleshooting
 
-**O cartão mostra "Entrar de novo".** O login da conta expirou. Clique no botão
-**Entrar de novo** para abrir a tela de login no painel.
+**The card shows "Sign in again".** The account's login has expired. Click
+**Sign in again** to open the sign-in screen in the panel.
 
-<img src="docs/login-expirado.png" width="340" alt="Painel com uma conta cujo login expirou e os botões Entrar de novo e Abrir no Desktop">
+<img src="docs/en/login-expired.png" width="340" alt="Panel with an account whose login has expired and the Sign in again and Open in Desktop buttons">
 
-**O código foi recusado como incompleto.** Copie o código inteiro que a página mostra, inclusive o `#` do meio, e clique em **Entrar** de novo. Se o login terminar em erro, use **Tentar de novo**.
+**The code was refused as incomplete.** Copy the whole code shown on the page, including the `#` in the middle, and click **Sign in** again. If the sign-in ends in an error, use **Try again**.
 
-**"Um login anterior ficou preso em segundo plano."** Um login antigo não terminou e ainda segura a pasta do `cswap`. Reinicie o computador e tente de novo.
+**"An earlier sign-in is stuck in the background."** An old sign-in didn't finish and still holds the `cswap` folder. Restart the computer and try again.
 
-**"O login em uso é de outra conta."** O Claude Code está com o login de outra conta.
-Clique em **Restaurar login** para tentar de novo.
+**"The login in use belongs to another account."** Claude Code is using another account's login.
+Click **Restore login** to try again.
 
-**"Troca automática: …".** A troca automática encontrou um erro; o painel mostra a
-mensagem do `cswap` no topo. Clique no ícone de atualizar para tentar de novo.
+**"Auto switch: …".** Automatic switching ran into an error; the panel shows the `cswap`
+message at the top. Click the refresh icon to try again.
 
-**"cswap não encontrado".** Rode o instalador de novo. Se continuar, feche o app em
-**Sair** (menu do botão direito no ícone) e abra-o outra vez.
+**"cswap not found".** Run the installer again. If it continues, close the app with
+**Quit** (right-click menu on the icon) and open it again.
 
-**Não aparece "Abrir no Desktop".** O botão fica no cartão e só aparece com o Claude
-Desktop instalado por usuário, em `%LOCALAPPDATA%\AnthropicClaude\claude.exe`, ou com a
-versão MSIX, em `%LOCALAPPDATA%\Microsoft\WindowsApps\claude-desktop.exe`.
-Contas que usam chave de API não têm o botão.
+**"Open in Desktop" doesn't appear.** The button needs Claude Desktop installed in one of the two
+locations listed in [Where the switch applies](#where-the-switch-applies), and accounts
+that use an API key don't have it.
 
-**O login na janela separada volta para o Desktop normal.** Acontece com o botão do Google e com
-o link do e-mail, porque o Windows entrega o retorno do navegador ao Desktop normal. Na janela
-separada, digite o e-mail da conta (o mesmo do Google), abra o link recebido no navegador, recuse
-abrir o aplicativo, escolha **Log in with code** e cole o código na janela separada.
+**Signing in to the separate window goes back to the regular Desktop.** This happens with the Google
+button and with the email link, because Windows hands the browser's reply to the regular Desktop. In the
+separate window, type the account's email (the same one used with Google), open the link you receive in the browser, decline
+to open the app, choose **Log in with code** and paste the code in the separate window.
 
-**O app perguntou se a conta já está no seu Claude Desktop.** Escolha **Sim, abrir o normal**
-apenas para a conta que você já usa no Desktop normal; as outras abrem em uma janela separada,
-com login e lista de conversas próprios. A escolha pode ser trocada no menu **⋯** do cartão.
+**The app asked whether the account is already in your Claude Desktop.** Choose **Yes, open regular**
+only for the account you already use in the regular Desktop; the others open in a separate window
+with their own login and conversation list. You can change this in the card's **⋯** menu.
 
-**"Feche a janela do Claude Desktop desta conta (File > Exit) e tente de novo."** Ao remover
-uma conta, a janela do Desktop dela precisa estar fechada. Fechar só a janela não encerra o
-aplicativo: use **File > Exit** no menu da janela.
+**"Close this account's Claude Desktop window (File > Exit) and try again."** To remove an
+account, its Desktop window must be closed. Closing only the window doesn't quit the
+app: use **File > Exit** in the window's menu.
 
-**Troquei de conta e o app voltou para a anterior.** Com a troca automática ligada, ele
-sai de uma conta que já passou do limite. Desligue a opção para escolher à mão.
+**I switched accounts and the app went back to the previous one.** With automatic switching on, it
+leaves an account that is already past the limit. Turn the option off to choose by hand.
 
-## Atualizar
+**An error message is in English while the app is in Portuguese.** Errors the app doesn't recognize are
+shown exactly as `cswap` wrote them.
 
-Rode o comando de instalação de novo. Suas contas são mantidas.
+## Update
 
-Quem usava o Troca Conta só precisa rodar o instalador de novo: os apelidos e as opções são mantidos.
+Run the install command again. Your accounts, options and language are kept.
 
-## Desinstalar
+If you used Troca Conta, the app's old name, just run the installer: your account names and options are kept.
 
-Feche o app em **Sair** (menu do botão direito no ícone) e rode:
+## Uninstall
+
+Close the app with **Quit** (right-click menu on the icon) and run:
 
 ```powershell
 Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\ClaudeSwitch"
@@ -167,24 +180,24 @@ Remove-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run ClaudeSw
 Remove-Item -Recurse HKCU:\Software\ClaudeSwitch -ErrorAction SilentlyContinue
 ```
 
-Para apagar também as contas salvas e o `cswap`:
+To also delete the saved accounts and `cswap`:
 
 ```powershell
 cswap purge
 uv tool uninstall claude-swap
 ```
 
-## Segurança
+## Security
 
-O app não lê nem grava seus tokens. Ao adicionar uma conta, ele só repassa ao `cswap` o
-código que você cola; o código não é gravado nem registrado. Para o Claude Desktop, o app
-só verifica se a pasta da janela separada está vazia, para saber se é o primeiro uso; ele
-não lê nem grava arquivos dentro dela. O `cswap` guarda os logins em
-`%USERPROFILE%\.claude-swap-backup`. Não compartilhe essa pasta.
+The app doesn't read or write your tokens. When you add an account, it only passes the code you
+paste to `cswap`; the code is not saved or logged. For Claude Desktop, the app only checks whether
+the separate window's folder is empty, to know if it is the first use; it doesn't read or
+write files inside it. `cswap` keeps the logins in `%USERPROFILE%\.claude-swap-backup`.
+Don't share that folder.
 
-## Desenvolvimento
+## Development
 
-Com o SDK do .NET 10 e o `cswap` instalados:
+With the .NET 10 SDK and `cswap` installed:
 
 ```powershell
 git clone https://github.com/felipeazl/claude-switch
@@ -192,28 +205,39 @@ cd claude-switch
 dotnet run
 ```
 
-Para instalar a partir da sua cópia:
+To open the panel with fictional accounts, without `cswap`: `dotnet run -- --demo`.
+To redo the images in this README in both languages: `dotnet run -- --demo docs`.
+To run the tests: `dotnet test tests`.
+
+To install from your copy:
 `powershell -ExecutionPolicy Bypass -File .\instalar.ps1`
 
-| Arquivo | O que faz |
+| File | What it does |
 |---|---|
-| `ClaudeSwitch.csproj` | O projeto do app (gera o `ClaudeSwitch.exe`) |
-| `CSwap.cs` | Executa o `cswap` e lê as respostas |
-| `Program.cs` | Ícone da bandeja, atualização a cada 60 s, troca e opções |
-| `Desktop.cs` | Encontra o Claude Desktop, calcula a pasta de cada conta e abre o Desktop normal ou a janela separada |
-| `Panel.cs` | O painel e o desenho dos cartões |
-| `Screens.cs` | Telas internas de login, renomear, remover e a pergunta do Desktop |
-| `Dialogs.cs` | Abre o link numa janela anônima do navegador |
-| `instalar.ps1` | O instalador |
+| `ClaudeSwitch.csproj` | The app project (builds `ClaudeSwitch.exe`) |
+| `CSwap.cs` | Runs `cswap` and reads its answers |
+| `Program.cs` | Tray icon, refresh every 60 s, switching and options |
+| `Desktop.cs` | Finds Claude Desktop, works out each account's folder and opens the regular Desktop or the separate window |
+| `Panel.cs` | The panel and the drawing of the cards |
+| `Screens.cs` | Inner screens: sign-in, rename, remove and the Desktop question |
+| `Dialogs.cs` | Opens the link in a private browser window |
+| `Language.cs` | Picks the language: the saved choice, the Windows one or English |
+| `Strings.resx` and `Strings.pt.resx` | The app's texts in English and Portuguese |
+| `Demo.cs` | The demo panel and the README images |
+| `instalar.ps1` | The installer |
+| `tests/` | Language and installer tests, run on Windows by GitHub Actions |
 
-## Créditos
+To add another language, create `Strings.<language>.resx` and add it to `Language.cs`, the menu
+(`Program.cs`), the installer and `SatelliteResourceLanguages` in the `.csproj`.
 
-A gestão das contas é do [claude-swap](https://github.com/realiti4/claude-swap), de
-Onur Cetinkol. A ideia veio do
-[Switcher for Claude](https://github.com/LuisFilipe404/switcher-for-claude), para macOS.
+## Credits
 
-Projeto independente, não afiliado à Anthropic.
+Account management is by [claude-swap](https://github.com/realiti4/claude-swap), by
+Onur Cetinkol. The idea came from
+[Switcher for Claude](https://github.com/LuisFilipe404/switcher-for-claude), for macOS.
 
-## Licença
+Independent project, not affiliated with Anthropic.
+
+## License
 
 [MIT](LICENSE)
