@@ -47,6 +47,12 @@ function Abre($programa, $argumentos) {
 function Peca($nome, $segundos = 5) { Espera $nome $segundos { Procura $janela 'Descendants' $auto::AutomationIdProperty $nome } }
 function Clica($nome, $segundos = 5) { (Peca $nome $segundos).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Texto($nome) { (Peca $nome).Current.Name }
+# O botao do fim ja existe, sem texto, enquanto a janela trabalha.
+function EsperaFim($texto, $segundos) {
+    [void](Espera "botao '$texto'" $segundos { (Texto Acao) -eq $texto })
+    Start-Sleep -Milliseconds 300
+    Write-Host "OK: fim = $texto"
+}
 function Fotografa($nome, $de) {
     $area = if ($de) { $de.Current.BoundingRectangle } else { [Windows.Forms.Screen]::PrimaryScreen.Bounds }
     $foto = New-Object Drawing.Bitmap ([int]$area.Width), ([int]$area.Height)
@@ -91,7 +97,7 @@ $ligado.Toggle()
 Clica Instalar
 Start-Sleep -Milliseconds 700
 Fotografa 'instalando' $janela
-Confere 'fim' "$((Peca Acao 240).Current.Name)" 'Abrir o Claude Switch'
+EsperaFim 'Abrir o Claude Switch' 240
 Fotografa 'instalado' $janela
 Confere 'idioma trocado' (Valor $chave Language) 'pt'
 Confere 'inicio com o Windows desligado' (Valor $run ClaudeSwitch) $null
@@ -107,7 +113,7 @@ $comando = Valor $registro UninstallString
 Abre ($comando -replace '^"([^"]+)".*', '$1') ($comando -replace '^"[^"]+" ', '')
 Fotografa 'desinstalar' $janela
 Clica Desinstalar
-Confere 'fim' "$((Peca Acao 60).Current.Name)" 'Fechar'
+EsperaFim 'Fechar' 60
 Fotografa 'desinstalado' $janela
 Clica Acao
 Fechou
@@ -127,12 +133,12 @@ Set-Content "$copia\publicado\ClaudeSwitch.zip" 'defeito'
 Abre powershell "-NoProfile -ExecutionPolicy Bypass -File `"$copia\instalar.ps1`""
 Fotografa 'instalar-escuro' $janela
 Clica Instalar
-Confere 'erro' "$((Peca Acao 120).Current.Name)" 'Try again'
+EsperaFim 'Try again' 120
 Fotografa 'erro' $janela
 Copy-Item "$raiz\publicado\ClaudeSwitch.zip" "$copia\publicado" -Force
 Clica Acao
 Start-Sleep 1
-Confere 'fim' "$((Peca Acao 120).Current.Name)" 'Open Claude Switch'
+EsperaFim 'Open Claude Switch' 120
 Clica Fechar
 Fechou
 Confere 'idioma automatico' (Valor $chave Language) 'auto'
