@@ -9,6 +9,8 @@
     <!-- Permite compilar também no Linux/macOS. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- Inglês é o padrão; Strings.pt.resx vale para qualquer português. -->
+    <Version>1.0.0</Version>
+    <ApplicationIcon>icone.ico</ApplicationIcon>
     <NeutralLanguage>en</NeutralLanguage>
     <SatelliteResourceLanguages>pt</SatelliteResourceLanguages>
     <CoreCompileDependsOn>PrepareResources;$(CoreCompileDependsOn)</CoreCompileDependsOn>
