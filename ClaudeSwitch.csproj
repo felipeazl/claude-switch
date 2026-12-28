@@ -8,6 +8,26 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- Permite compilar também no Linux/macOS. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
+    <!-- Inglês é o padrão; Strings.pt.resx vale para qualquer português. -->
+    <NeutralLanguage>en</NeutralLanguage>
+    <SatelliteResourceLanguages>pt</SatelliteResourceLanguages>
+    <CoreCompileDependsOn>PrepareResources;$(CoreCompileDependsOn)</CoreCompileDependsOn>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="tests\**" />
+    <EmbeddedResource Remove="tests\**" />
+    <InternalsVisibleTo Include="ClaudeSwitch.Tests" />
+  </ItemGroup>
+
+  <!-- A classe Strings é gerada na compilação, a partir do Strings.resx. -->
+  <ItemGroup>
+    <EmbeddedResource Update="Strings.resx">
+      <Generator>MSBuild:Compile</Generator>
+      <StronglyTypedFileName>$(IntermediateOutputPath)Strings.Designer.cs</StronglyTypedFileName>
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedNamespace>ClaudeSwitch</StronglyTypedNamespace>
+      <StronglyTypedClassName>Strings</StronglyTypedClassName>
+    </EmbeddedResource>
+  </ItemGroup>
 </Project>

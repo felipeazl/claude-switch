@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="SignInAgain" xml:space="preserve"><value>Sign in again</value></data>
+  <data name="RestoreLogin" xml:space="preserve"><value>Restore login</value></data>
+  <data name="UseThisAccount" xml:space="preserve"><value>Use this account</value></data>
+  <data name="Opening" xml:space="preserve"><value>Opening…</value></data>
+  <data name="OpenInDesktop" xml:space="preserve"><value>Open in Desktop</value></data>
+  <data name="Session" xml:space="preserve"><value>Session (5h)</value></data>
+  <data name="Week" xml:space="preserve"><value>Week</value></data>
+  <data name="WeekModel" xml:space="preserve"><value>Week · {0}</value></data>
+  <data name="Model" xml:space="preserve"><value>model</value></data>
+  <data name="ExtraUsage" xml:space="preserve"><value>Extra usage</value></data>
+  <data name="SpendOfLimit" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="SpendLimit" xml:space="preserve"><value>limit {0}</value></data>
+  <data name="LimitReached" xml:space="preserve"><value>Limit reached</value></data>
+  <data name="ReadingAccounts" xml:space="preserve"><value>Reading accounts…</value></data>
+  <data name="NoAccounts" xml:space="preserve"><value>No accounts yet. Start here:</value></data>
+  <data name="SaveCurrent" xml:space="preserve"><value>Save the account in use</value></data>
+  <data name="AddAccount" xml:space="preserve"><value>Add account</value></data>
+  <data name="AutoSwitch" xml:space="preserve"><value>Switch near the limit</value></data>
+  <data name="StartWithWindows" xml:space="preserve"><value>Start with Windows</value></data>
+  <data name="AccountNumber" xml:space="preserve"><value>Account {0}</value></data>
+  <data name="InUse" xml:space="preserve"><value>In use</value></data>
+  <data name="UseSeparateWindow" xml:space="preserve"><value>Use a separate window</value></data>
+  <data name="UseRegularDesktop" xml:space="preserve"><value>Use the regular Desktop</value></data>
+  <data name="Rename" xml:space="preserve"><value>Rename</value></data>
+  <data name="Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="OldReading" xml:space="preserve"><value>old reading</value></data>
+  <data name="NoRecentUse" xml:space="preserve"><value>No recent use</value></data>
+  <data name="Released" xml:space="preserve"><value>Available again</value></data>
+  <data name="ResetsSoon" xml:space="preserve"><value>Resets in less than 1 min</value></data>
+  <data name="ResetsIn" xml:space="preserve"><value>Resets in {0}</value></data>
+  <data name="PrivateWindowHint" xml:space="preserve"><value>A private window avoids signing in to the account already in use.</value></data>
+  <data name="CodeHint" xml:space="preserve"><value>It appears on the page at the end of the sign-in.</value></data>
+  <data name="PreparingLink" xml:space="preserve"><value>Preparing the link…</value></data>
+  <data name="SignInAgainName" xml:space="preserve"><value>Sign in again: {0}</value></data>
+  <data name="SignInOther" xml:space="preserve"><value>Sign in to the other account</value></data>
+  <data name="SignInAs" xml:space="preserve"><value>Sign in as {0}</value></data>
+  <data name="LoginCode" xml:space="preserve"><value>Sign-in code</value></data>
+  <data name="PasteCode" xml:space="preserve"><value>Paste the code</value></data>
+  <data name="OpenPrivateWindow" xml:space="preserve"><value>Open private window</value></data>
+  <data name="CopyLink" xml:space="preserve"><value>Copy link</value></data>
+  <data name="SignIn" xml:space="preserve"><value>Sign in</value></data>
+  <data name="TryAgain" xml:space="preserve"><value>Try again</value></data>
+  <data name="CodeIncomplete" xml:space="preserve"><value>The code is incomplete. Copy all of it, including the # in the middle.</value></data>
+  <data name="ConfirmingLogin" xml:space="preserve"><value>Confirming the sign-in…</value></data>
+  <data name="PrivateWindowFailed" xml:space="preserve"><value>Couldn't open a private window. Copy the link and open it in one.</value></data>
+  <data name="LinkCopied" xml:space="preserve"><value>Link copied.</value></data>
+  <data name="CopyFailed" xml:space="preserve"><value>Couldn't copy. Try again.</value></data>
+  <data name="AccountName" xml:space="preserve"><value>Account name</value></data>
+  <data name="RenameHint" xml:space="preserve"><value>Leave it blank to use the email.</value></data>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="RemoveText" xml:space="preserve"><value>Remove {0}?
+
+This account's saved login will be deleted, along with its separate Claude Desktop window, if it has one. {1}</value></data>
+  <data name="RemoveActive" xml:space="preserve"><value>Claude Code stays signed in to it.</value></data>
+  <data name="RemoveInactive" xml:space="preserve"><value>To use it again, you will need to sign in again.</value></data>
+  <data name="RemoveAccount" xml:space="preserve"><value>Remove account</value></data>
+  <data name="DesktopQuestion" xml:space="preserve"><value>Is this account already in your Claude Desktop?</value></data>
+  <data name="DesktopDetail" xml:space="preserve"><value>Other accounts open in a separate window, with their own login and conversation list.</value></data>
+  <data name="DesktopYes" xml:space="preserve"><value>Yes, open regular</value></data>
+  <data name="DesktopNo" xml:space="preserve"><value>No, separate window</value></data>
+  <data name="PersonalOrganization" xml:space="preserve"><value>personal</value></data>
+  <data name="StatusLoginExpired" xml:space="preserve"><value>The login has expired.</value></data>
+  <data name="StatusNoLogin" xml:space="preserve"><value>No saved login.</value></data>
+  <data name="StatusTokenExpired" xml:space="preserve"><value>Token expired; cswap will renew it.</value></data>
+  <data name="StatusApiKey" xml:space="preserve"><value>API key: no subscription limits.</value></data>
+  <data name="StatusOtherLogin" xml:space="preserve"><value>The login in use belongs to another account.</value></data>
+  <data name="StatusUnavailable" xml:space="preserve"><value>Usage unavailable right now.</value></data>
+  <data name="StatusUnavailableReason" xml:space="preserve"><value>Usage unavailable ({0}).</value></data>
+  <data name="AutoSwitchError" xml:space="preserve"><value>Auto switch: {0}</value></data>
+  <data name="NoActiveLogin" xml:space="preserve"><value>Claude Code is not signed in to any account. Use "Add account".</value></data>
+  <data name="CloseDesktopFirst" xml:space="preserve"><value>Close this account's Claude Desktop window (File &gt; Exit) and try again.</value></data>
+  <data name="CswapTimeout" xml:space="preserve"><value>cswap took too long to respond.</value></data>
+  <data name="CswapUnreadable" xml:space="preserve"><value>Couldn't understand the response from cswap.</value></data>
+  <data name="CswapExitCode" xml:space="preserve"><value>cswap exited with code {0}.</value></data>
+  <data name="CswapMissing" xml:space="preserve"><value>cswap not found. In PowerShell: uv tool install claude-swap</value></data>
+  <data name="LoginSameAccount" xml:space="preserve"><value>The browser signed in to the account already in use. Try again in a private window.</value></data>
+  <data name="ClaudeMissing" xml:space="preserve"><value>Claude Code not found. Install it and try again.</value></data>
+  <data name="LoginInProgress" xml:space="preserve"><value>Another sign-in is already in progress.</value></data>
+  <data name="LoginOtherAccount" xml:space="preserve"><value>You signed in as {0}, which is another account. Nothing changed.</value></data>
+  <data name="LoginIncomplete" xml:space="preserve"><value>The sign-in was not completed. The code may have expired; try again.</value></data>
+  <data name="LoginStuck" xml:space="preserve"><value>An earlier sign-in is stuck in the background. Restart the computer and try again.</value></data>
+  <data name="DesktopMissing" xml:space="preserve"><value>Claude Desktop not found.</value></data>
+  <data name="DesktopFirstUse" xml:space="preserve"><value>Enter {0} in that window and use "Log in with code", even for a Google account: the Google button and the email link go back to the regular Desktop.</value></data>
+  <data name="DesktopNoSeparateWindows" xml:space="preserve"><value>This version of Claude Desktop doesn't support separate windows per account.</value></data>
+  <data name="DesktopMissingIn" xml:space="preserve"><value>Claude Desktop not found in %LOCALAPPDATA%\AnthropicClaude.</value></data>
+  <data name="DesktopOtherLogin" xml:space="preserve"><value>The last sign-in in that window was for another account, not {0}.</value></data>
+  <data name="DesktopStartFailed" xml:space="preserve"><value>Couldn't start Claude Desktop.</value></data>
+  <data name="AccountSwitched" xml:space="preserve"><value>Account switched</value></data>
+  <data name="NowUsing" xml:space="preserve"><value>Now using {0}.</value></data>
+  <data name="SwitchingTo" xml:space="preserve"><value>Switching to {0}…</value></data>
+  <data name="LoginRestored" xml:space="preserve"><value>Login for {0} restored.</value></data>
+  <data name="RestoreFailed" xml:space="preserve"><value>Couldn't restore the login right now. Try again.</value></data>
+  <data name="NothingChanged" xml:space="preserve"><value>Nothing changed.</value></data>
+  <data name="DesktopOpenFailed" xml:space="preserve"><value>Couldn't open Claude Desktop</value></data>
+  <data name="AccountSaved" xml:space="preserve"><value>Account saved. Now add the other one.</value></data>
+  <data name="AccountAdded" xml:space="preserve"><value>Account added.</value></data>
+  <data name="LoginRenewed" xml:space="preserve"><value>Login renewed.</value></data>
+  <data name="AccountRemoved" xml:space="preserve"><value>{0} was removed.</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="AddAnotherAccount" xml:space="preserve"><value>Add another account…</value></data>
+  <data name="Quit" xml:space="preserve"><value>Quit</value></data>
+  <data name="LanguageAuto" xml:space="preserve"><value>Automatic (same as Windows)</value></data>
+  <data name="TrayUsage" xml:space="preserve"><value>Session {0} · Week {1}</value></data>
+  <data name="DemoWork" xml:space="preserve"><value>Ana (work)</value></data>
+</root>

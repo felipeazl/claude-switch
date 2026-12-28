@@ -83,8 +83,8 @@ abstract class PanelScreen
 
 sealed class LoginScreen : PanelScreen
 {
-    const string Sub1 = "A janela anônima evita entrar na conta que já está em uso.";
-    const string Sub2 = "Ele aparece na página no final do login.";
+    static string Sub1 => Strings.PrivateWindowHint;
+    static string Sub2 => Strings.CodeHint;
 
     sealed record Metrics(
         RectangleF Card1, float Title1Y, float Sub1Y, float Sub1H, RectangleF Open, RectangleF Copy,
@@ -95,7 +95,7 @@ sealed class LoginScreen : PanelScreen
     readonly TextBox code = new();
     LoginProcess? process;
     Metrics? metrics;
-    string status = "Preparando o link…";
+    string status = Strings.PreparingLink;
     bool statusError;
     bool active;
     bool cancelled;
@@ -103,11 +103,11 @@ sealed class LoginScreen : PanelScreen
 
     public LoginScreen(Panel host, Account? account) : base(host) => this.account = account;
 
-    public override string Title => account is null ? "Adicionar conta" : $"Entrar de novo: {account.Name}";
+    public override string Title => account is null ? Strings.AddAccount : string.Format(Strings.SignInAgainName, account.Name);
     public override bool KeepsOpen => true;
     public override bool HasNativeFocus => NativeFocus && CodeEnabled;
 
-    string Title1 => account is null ? "Entre na outra conta" : $"Entre como {account.Email}";
+    string Title1 => account is null ? Strings.SignInOther : string.Format(Strings.SignInAs, account.Email);
     bool LinkReady => active && process?.Link is not null;
     bool CodeEnabled => active && process is { WaitingForCode: true };
     bool CanSubmit => CodeEnabled && code.Text.Trim().Length > 0;
@@ -116,7 +116,7 @@ sealed class LoginScreen : PanelScreen
     {
         code.BorderStyle = BorderStyle.None;
         code.AutoSize = false;
-        code.AccessibleName = "Código do login";
+        code.AccessibleName = Strings.LoginCode;
         code.TextChanged += OnCodeChanged;
         code.GotFocus += (_, _) =>
         {
@@ -159,7 +159,7 @@ sealed class LoginScreen : PanelScreen
         var copy = new RectangleF(open.Right + gap, row1Y, copyW, ButtonHeight);
 
         var y2 = card1.Bottom + 10;
-        const string title2 = "Cole o código";
+        var title2 = Strings.PasteCode;
         var title2H = Host.TextHeight(g, title2, Host.NameFont, innerW, false);
         var sub2H = Host.TextHeight(g, Sub2, Host.SmallFont, innerW, true);
         var row2Y = y2 + CardInset + title2H + 4 + sub2H + 8;
@@ -204,21 +204,21 @@ sealed class LoginScreen : PanelScreen
         Host.Write(g, Title1, Host.NameFont, Host.Fore, innerX, m.Title1Y, innerW);
         Host.DrawWrapped(g, Sub1, Host.SmallFont, Host.Muted, innerX, m.Sub1Y, innerW);
         var linkReady = LinkReady;
-        Host.Button(g, m.Open, "Abrir janela anônima", "open", linkReady, linkReady ? OpenLink : null, ButtonKind.Primary);
-        Host.Button(g, m.Copy, "Copiar link", "copy", linkReady, linkReady ? CopyLink : null, ButtonKind.Secondary);
+        Host.Button(g, m.Open, Strings.OpenPrivateWindow, "open", linkReady, linkReady ? OpenLink : null, ButtonKind.Primary);
+        Host.Button(g, m.Copy, Strings.CopyLink, "copy", linkReady, linkReady ? CopyLink : null, ButtonKind.Secondary);
 
         DrawCard(g, m.Card2);
-        Host.Write(g, "Cole o código", Host.NameFont, Host.Fore, innerX, m.Title2Y, innerW);
+        Host.Write(g, Strings.PasteCode, Host.NameFont, Host.Fore, innerX, m.Title2Y, innerW);
         Host.DrawWrapped(g, Sub2, Host.SmallFont, Host.Muted, innerX, m.Sub2Y, innerW);
         DrawFieldFrame(g, m.CodeFrame);
         if (CodeEnabled) Host.Clickable(g, m.CodeFrame, () => Host.FocusControl("code", false), 6, "code", fillHover: false);
-        Host.Button(g, m.Submit, "Entrar", "submit", CanSubmit, CanSubmit ? Submit : null, ButtonKind.Secondary);
+        Host.Button(g, m.Submit, Strings.SignIn, "submit", CanSubmit, CanSubmit ? Submit : null, ButtonKind.Secondary);
 
         if (m.StatusH > 0)
             Host.DrawWrapped(g, status, Host.SmallFont, statusError ? Host.Error : Host.Muted,
                 Panel.Pad + 4, m.StatusY, Panel.Inner - 8);
         if (m.RetryVisible)
-            Host.Button(g, m.Retry, "Tentar de novo", "retry", true, Start, ButtonKind.Accent);
+            Host.Button(g, m.Retry, Strings.TryAgain, "retry", true, Start, ButtonKind.Accent);
     }
 
     public override void PositionControls()
@@ -267,7 +267,7 @@ sealed class LoginScreen : PanelScreen
         }
         cancelled = false;
         code.Clear();
-        SetStatus("Preparando o link…", false);
+        SetStatus(Strings.PreparingLink, false);
         generation++;
         var gen = generation;
         try
@@ -326,7 +326,7 @@ sealed class LoginScreen : PanelScreen
         if (current.CodeRejected)
         {
             current.WaitingForCode = true;
-            SetStatus("O código está incompleto. Copie tudo, inclusive o # do meio.", true);
+            SetStatus(Strings.CodeIncomplete, true);
         }
         else if (current is { Link: not null, WaitingForCode: false, CodeSent: false })
         {
@@ -345,7 +345,7 @@ sealed class LoginScreen : PanelScreen
         var text = code.Text.Trim();
         if (text.Length == 0) return;
         current.Send(text);
-        SetStatus("Confirmando o login…", false);
+        SetStatus(Strings.ConfirmingLogin, false);
         Host.RefreshScreen();
     }
 
@@ -353,15 +353,15 @@ sealed class LoginScreen : PanelScreen
     {
         if (process?.Link is not { } link) return;
         if (!PrivateBrowser.Open(link))
-            SetStatus("Não consegui abrir uma janela anônima. Copie o link e abra-o em uma.", true);
+            SetStatus(Strings.PrivateWindowFailed, true);
         Host.RefreshScreen();
     }
 
     void CopyLink()
     {
         if (process?.Link is not { } link) return;
-        if (Panel.TryClipboardWrite(link)) SetStatus("Link copiado.", false);
-        else SetStatus("Não consegui copiar. Tente de novo.", true);
+        if (Panel.TryClipboardWrite(link)) SetStatus(Strings.LinkCopied, false);
+        else SetStatus(Strings.CopyFailed, true);
         Host.RefreshScreen();
     }
 
@@ -395,14 +395,14 @@ sealed class RenameScreen : PanelScreen
 
     public RenameScreen(Panel host, Account account) : base(host) => this.account = account;
 
-    public override string Title => "Renomear";
+    public override string Title => Strings.Rename;
 
     public override void Attach()
     {
         name.BorderStyle = BorderStyle.None;
         name.AutoSize = false;
         name.MaxLength = 40;
-        name.AccessibleName = "Nome da conta";
+        name.AccessibleName = Strings.AccountName;
         name.Text = !string.IsNullOrEmpty(account.Nickname) ? account.Nickname : account.Alias ?? "";
         name.TextChanged += (_, _) => { if (Host.Visible) Host.Invalidate(); };
         name.GotFocus += (_, _) =>
@@ -424,7 +424,7 @@ sealed class RenameScreen : PanelScreen
 
     Metrics Build(Graphics g)
     {
-        const string helper = "Deixe em branco para usar o e-mail.";
+        var helper = Strings.RenameHint;
         var cardX = Panel.Pad;
         var cardW = Panel.Inner;
         var innerX = cardX + CardInset;
@@ -456,10 +456,10 @@ sealed class RenameScreen : PanelScreen
         DrawCard(g, m.Card);
         DrawFieldFrame(g, m.Field);
         Host.Clickable(g, m.Field, () => Host.FocusControl("name", false), 6, "name", fillHover: false);
-        Host.DrawWrapped(g, "Deixe em branco para usar o e-mail.", Host.SmallFont, Host.Muted,
+        Host.DrawWrapped(g, Strings.RenameHint, Host.SmallFont, Host.Muted,
             m.Field.X, m.HelperY, m.Field.Width);
-        Host.Button(g, m.Save, "Salvar", "save", true, Save, ButtonKind.Primary);
-        Host.Button(g, m.Cancel, "Cancelar", "cancel", true, () => Host.ReturnToList(), ButtonKind.Secondary);
+        Host.Button(g, m.Save, Strings.Save, "save", true, Save, ButtonKind.Primary);
+        Host.Button(g, m.Cancel, Strings.Cancel, "cancel", true, () => Host.ReturnToList(), ButtonKind.Secondary);
     }
 
     public override void PositionControls()
@@ -513,11 +513,11 @@ sealed class RemoveScreen : PanelScreen
     public RemoveScreen(Panel host, Account account) : base(host)
     {
         this.account = account;
-        text = $"Remover {account.Name}?\n\nO login salvo desta conta será apagado e, se houver, a janela separada dela no Claude Desktop. "
-            + (account.Active ? "O Claude Code continua logado nela." : "Para usá-la de novo, será preciso entrar outra vez.");
+        text = string.Format(Strings.RemoveText, account.Name,
+            account.Active ? Strings.RemoveActive : Strings.RemoveInactive);
     }
 
-    public override string Title => "Remover conta";
+    public override string Title => Strings.RemoveAccount;
 
     public override void Enter() => Host.FocusControl("cancel", true);
 
@@ -551,8 +551,8 @@ sealed class RemoveScreen : PanelScreen
         Header(g);
         DrawCard(g, m.Card);
         Host.DrawWrapped(g, text, Host.SmallFont, Host.Fore, m.Card.X + CardInset, m.TextY, m.Card.Width - 2 * CardInset);
-        Host.Button(g, m.Cancel, "Cancelar", "cancel", true, () => Host.ReturnToList(), ButtonKind.Secondary);
-        Host.Button(g, m.Remove, "Remover conta", "remove", true, Confirm, ButtonKind.Danger);
+        Host.Button(g, m.Cancel, Strings.Cancel, "cancel", true, () => Host.ReturnToList(), ButtonKind.Secondary);
+        Host.Button(g, m.Remove, Strings.RemoveAccount, "remove", true, Confirm, ButtonKind.Danger);
     }
 
     void Confirm()
@@ -565,10 +565,10 @@ sealed class RemoveScreen : PanelScreen
 /// Primeira vez de "Abrir no Desktop": pergunta se a conta é a do Claude Desktop normal.
 sealed class DesktopChoiceScreen : PanelScreen
 {
-    internal const string QuestionText = "Esta conta já está no seu Claude Desktop?";
-    internal const string DetailText = "As outras contas abrem em uma janela separada, com login e lista de conversas próprios.";
-    internal const string YesLabel = "Sim, abrir o normal";
-    internal const string NoLabel = "Não, janela separada";
+    internal static string QuestionText => Strings.DesktopQuestion;
+    internal static string DetailText => Strings.DesktopDetail;
+    internal static string YesLabel => Strings.DesktopYes;
+    internal static string NoLabel => Strings.DesktopNo;
 
     sealed record Metrics(RectangleF Card, float QuestionY, float QuestionH, float DetailY, float DetailH,
         RectangleF Yes, RectangleF No, float Height);
@@ -578,7 +578,7 @@ sealed class DesktopChoiceScreen : PanelScreen
 
     public DesktopChoiceScreen(Panel host, Account account) : base(host) => this.account = account;
 
-    public override string Title => "Abrir no Desktop";
+    public override string Title => Strings.OpenInDesktop;
 
     public override void Enter() => Host.FocusControl("nao", true);
 

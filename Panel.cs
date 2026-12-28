@@ -1,5 +1,4 @@
 using System.Drawing.Drawing2D;
-using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -84,6 +83,9 @@ class Panel : Form
 
     /// O programa de teste desliga a animação sem mexer no Windows.
     internal static Func<bool> AnimationsEnabled { get; set; } = SystemAnimationsEnabled;
+
+    /// A demonstração escolhe o tema das imagens sem mexer no Windows.
+    internal static bool? DarkOverride { get; set; }
 
     static Color Hex(int rgb) => Color.FromArgb((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
 
@@ -172,7 +174,7 @@ class Panel : Form
     public void Open(bool refresh = true)
     {
         CancelIntro();
-        dark = WindowsIsDark();
+        dark = DarkOverride ?? WindowsIsDark();
         if (screen is null)
         {
             offset = 0;
@@ -576,6 +578,20 @@ class Panel : Form
         Render(e.Graphics);
     }
 
+    /// O painel inteiro em uma imagem, mesmo maior que a tela (o Windows cortaria a janela).
+    internal Bitmap Snapshot()
+    {
+        var image = new Bitmap(finalBounds.Width, finalBounds.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+        var area = new Rectangle(Point.Empty, image.Size);
+        // O mesmo buffer que a tela usa: direto no Bitmap, o GDI mistura as bordas do texto com preto.
+        using var screenGraphics = CreateGraphics();
+        using var buffer = BufferedGraphicsManager.Current.Allocate(screenGraphics, area);
+        OnPaint(new PaintEventArgs(buffer.Graphics, area));
+        using var g = Graphics.FromImage(image);
+        buffer.Render(g);
+        return image;
+    }
+
     void EnsureFonts()
     {
         if (titleFont is not null && fontScale == scale) return;
@@ -641,13 +657,13 @@ class Panel : Form
     internal static bool HasAction(Account account) => account.NeedsLogin || account.ForeignCredential || !account.Active;
 
     internal static string ActionLabel(Account account) =>
-        account.NeedsLogin ? "Entrar de novo" : account.ForeignCredential ? "Restaurar login" : "Usar esta conta";
+        account.NeedsLogin ? Strings.SignInAgain : account.ForeignCredential ? Strings.RestoreLogin : Strings.UseThisAccount;
 
     internal static bool HasDesktopButton(Account account, bool desktopAvailable) =>
         desktopAvailable && account.UsageStatus != "api_key";
 
     internal static string DesktopButtonLabel(Account account, int? openingDesktop) =>
-        openingDesktop == account.Number ? "Abrindo…" : "Abrir no Desktop";
+        openingDesktop == account.Number ? Strings.Opening : Strings.OpenInDesktop;
 
     static Usage? ShownUsage(Account account) =>
         account.NeedsLogin || account.ForeignCredential ? null : account.Shown;
@@ -657,10 +673,10 @@ class Panel : Form
         var rows = new List<MeterRow>();
         // Sessão e semana ficam lado a lado só quando as duas existem.
         var paired = usage.FiveHour is not null && usage.SevenDay is not null;
-        if (usage.FiveHour is { } five) rows.Add(WindowRow("Sessão (5 h)", five, paired));
-        if (usage.SevenDay is { } seven) rows.Add(WindowRow("Semana", seven, paired));
+        if (usage.FiveHour is { } five) rows.Add(WindowRow(Strings.Session, five, paired));
+        if (usage.SevenDay is { } seven) rows.Add(WindowRow(Strings.Week, seven, paired));
         foreach (var window in usage.Scoped ?? [])
-            rows.Add(WindowRow($"Semana · {window.Name ?? "modelo"}", window, false));
+            rows.Add(WindowRow(string.Format(Strings.WeekModel, window.Name ?? Strings.Model), window, false));
         if (usage.Spend is { } spend) rows.Add(SpendRow(spend));
         return rows;
     }
@@ -675,7 +691,7 @@ class Panel : Form
     {
         var reset = spend.ResetsAt is { } at ? RemainingText(at) : null;
         var parts = new[] { SpendText(spend), reset }.Where(t => !string.IsNullOrEmpty(t));
-        return new MeterRow("Créditos extras", spend.CurrentPct, string.Join(" · ", parts), true, false, spend.ResetsAt, reset);
+        return new MeterRow(Strings.ExtraUsage, spend.CurrentPct, string.Join(" · ", parts), true, false, spend.ResetsAt, reset);
     }
 
     static int VisualRows(List<MeterRow> rows)
@@ -703,11 +719,9 @@ class Panel : Form
         ContentHeight(account) + CardBottomPad
         + (HasAction(account) || HasDesktopButton(account, desktopAvailable) ? ActionGap + ActionHeight : 0);
 
-    static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
-
     internal static string MoneyText(double value, string? currency)
     {
-        var number = value.ToString("N2", PtBr);
+        var number = value.ToString("N2", Language.NumberCulture);
         var symbol = currency?.ToUpperInvariant() switch
         {
             null or "" => "",
@@ -725,15 +739,15 @@ class Panel : Form
         var limit = spend.Limit is { } l ? MoneyText(l, spend.Currency) : null;
         return (used, limit) switch
         {
-            ({ } a, { } b) => $"{a} de {b}",
+            ({ } a, { } b) => string.Format(Strings.SpendOfLimit, a, b),
             ({ } a, null) => a,
-            (null, { } b) => $"limite {b}",
+            (null, { } b) => string.Format(Strings.SpendLimit, b),
             _ => "",
         };
     }
 
     internal static string RejectedText(Rejected rejected) =>
-        rejected.ReleaseAt is { } at ? $"Limite atingido · {RemainingText(at)}" : "Limite atingido";
+        rejected.ReleaseAt is { } at ? $"{Strings.LimitReached} · {RemainingText(at)}" : Strings.LimitReached;
 
     float TopHeight(Graphics g)
     {
@@ -802,7 +816,7 @@ class Panel : Form
         }
         if (app.Accounts.Count == 0 && !app.IsError)
         {
-            Write(g, !app.Loaded ? "Lendo as contas…" : "Nenhuma conta cadastrada ainda. Comece por aqui:", small, Muted, Pad + 4, y, inner);
+            Write(g, !app.Loaded ? Strings.ReadingAccounts : Strings.NoAccounts, small, Muted, Pad + 4, y, inner);
             y += 26;
         }
 
@@ -826,11 +840,11 @@ class Panel : Form
 
         // A conta logada no Claude Code ainda não está entre as salvas.
         if (app.Loaded && !app.Accounts.Exists(a => a.Active))
-            y += Row(g, y, inner, body, "save", "Salvar a conta em uso", null, () => _ = app.SaveCurrentAsync());
-        y += Row(g, y, inner, body, "add", "Adicionar conta", null, () => app.Login(null), plus: true);
+            y += Row(g, y, inner, body, "save", Strings.SaveCurrent, null, () => _ = app.SaveCurrentAsync());
+        y += Row(g, y, inner, body, "add", Strings.AddAccount, null, () => app.Login(null), plus: true);
         y += Divider(g, y, inner);
-        y += Row(g, y, inner, body, "auto", "Trocar ao chegar no limite", app.AutoSwitch, () => app.AutoSwitch = !app.AutoSwitch);
-        y += Row(g, y, inner, body, "start", "Iniciar com o Windows", app.StartWithWindows, () => app.StartWithWindows = !app.StartWithWindows);
+        y += Row(g, y, inner, body, "auto", Strings.AutoSwitch, app.AutoSwitch, () => app.AutoSwitch = !app.AutoSwitch);
+        y += Row(g, y, inner, body, "start", Strings.StartWithWindows, app.StartWithWindows, () => app.StartWithWindows = !app.StartWithWindows);
 
         if (focusKey is not null && controls.Find(c => c.Key == focusKey) is null) focusKey = null;
         DrawFocus(g);
@@ -952,7 +966,7 @@ class Panel : Form
         var rest = AccountSubtitle(account, repeatedEmail);
         if (!account.Active)
         {
-            Write(g, rest == "" ? $"Conta {account.Number}" : rest, small, Muted, x, y, width);
+            Write(g, rest == "" ? string.Format(Strings.AccountNumber, account.Number) : rest, small, Muted, x, y, width);
             return;
         }
         var flags = Flags(StringAlignment.Near);
@@ -968,7 +982,7 @@ class Panel : Form
         TextRenderer.DrawText(g, restText, small, new Rectangle(restLeft, Px(y), restWidth, restHeight), Muted, flags);
     }
 
-    const string InUseText = "Em uso";
+    static string InUseText => Strings.InUse;
 
     void MenuButton(Graphics g, Account account, RectangleF area)
     {
@@ -1010,11 +1024,11 @@ class Panel : Form
         if (hasDesktop && account.UsageStatus != "api_key")
         {
             var normal = app.IsDesktopNormal(account);
-            menu.Items.Add(new ToolStripMenuItem(normal ? "Usar janela separada" : "Usar o Desktop normal", null,
+            menu.Items.Add(new ToolStripMenuItem(normal ? Strings.UseSeparateWindow : Strings.UseRegularDesktop, null,
                 (_, _) => invoke(() => app.SetDesktopNormal(account, !normal))));
         }
-        menu.Items.Add(new ToolStripMenuItem("Renomear", null, (_, _) => invoke(() => app.Rename(account))));
-        menu.Items.Add(new ToolStripMenuItem("Remover", null, (_, _) => invoke(() => app.Remove(account))));
+        menu.Items.Add(new ToolStripMenuItem(Strings.Rename, null, (_, _) => invoke(() => app.Rename(account))));
+        menu.Items.Add(new ToolStripMenuItem(Strings.Remove, null, (_, _) => invoke(() => app.Remove(account))));
         menu.Closed += (_, _) =>
         {
             if (ReferenceEquals(accountMenu, menu)) accountMenu = null;
@@ -1075,7 +1089,7 @@ class Panel : Form
         string?[] details =
         [
             account.Plan?.Label,
-            account.IsStale ? "leitura antiga" : null,
+            account.IsStale ? Strings.OldReading : null,
             custom && repeatedEmail ? account.OrganizationLabel : null,
             custom ? account.Email : null,
         ];
@@ -1111,13 +1125,13 @@ class Panel : Form
     /// Tempo até liberar sem segundos: abaixo de 1 minuto vira "menos de 1 min".
     internal static string RemainingText(DateTimeOffset? resetsAt)
     {
-        if (resetsAt is not { } at) return "Sem uso recente";
+        if (resetsAt is not { } at) return Strings.NoRecentUse;
         var left = at - DateTimeOffset.Now;
-        if (left <= TimeSpan.Zero) return "Liberado";
-        if (left.TotalSeconds < 60) return "Libera em menos de 1 min";
-        if (left.Days > 0) return $"Libera em {left.Days}d {left.Hours}h";
-        return left.Hours > 0 ? $"Libera em {left.Hours}h {left.Minutes}m"
-            : $"Libera em {left.Minutes}m";
+        if (left <= TimeSpan.Zero) return Strings.Released;
+        if (left.TotalSeconds < 60) return Strings.ResetsSoon;
+        if (left.Days > 0) return string.Format(Strings.ResetsIn, $"{left.Days}d {left.Hours}h");
+        return left.Hours > 0 ? string.Format(Strings.ResetsIn, $"{left.Hours}h {left.Minutes}m")
+            : string.Format(Strings.ResetsIn, $"{left.Minutes}m");
     }
 
     float Row(Graphics g, float y, float width, Font font, string key, string text, bool? isOn, Action click, bool plus = false)
