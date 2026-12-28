@@ -187,6 +187,9 @@ Both open the same window:
 The saved accounts and `cswap` stay on the computer for the next installation, unless you turn on
 **Also delete the saved accounts and cswap**. The account names and options are always removed.
 
+> That option also deletes the separate Claude Desktop windows, with the login and conversation list of each one,
+> and any conversation transcripts that only `cswap` has kept. This cannot be undone.
+
 `uv` is not removed, because other programs may use it.
 
 ## Security

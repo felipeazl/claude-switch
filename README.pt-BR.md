@@ -188,6 +188,9 @@ Os dois abrem a mesma janela:
 As contas salvas e o `cswap` continuam no computador para uma próxima instalação, a não ser que você
 ligue **Apagar também as contas salvas e o cswap**. Os apelidos e as opções são sempre removidos.
 
+> Essa opção também apaga as janelas separadas do Claude Desktop, com o login e a lista de conversas de cada uma,
+> e as transcrições de conversas que só o `cswap` guardou. Não dá para desfazer.
+
 O `uv` não é removido, porque outros programas podem usá-lo.
 
 ## Segurança

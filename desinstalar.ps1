@@ -13,7 +13,7 @@ function Uninstall-ClaudeSwitch([bool]$SemJanela, [bool]$Apaga) {
             Subtitulo = 'Desinstala&ccedil;&atilde;o'
             Explica = 'O app, os apelidos e as op&ccedil;&otilde;es ser&atilde;o removidos deste computador. O login atual do Claude Code n&atilde;o muda.'
             Apagar = 'Apagar tamb&eacute;m as contas salvas e o cswap'
-            Aviso = 'Deixe desligado se pretende usar o app de novo.'
+            Aviso = 'Apaga tamb&eacute;m as janelas separadas do Claude Desktop, com o login e a lista de conversas de cada uma, e as conversas que s&oacute; o cswap guardou. Deixe desligado se pretende usar o app de novo.'
             Cancelar = 'Cancelar'
             Desinstalar = 'Desinstalar'
             Removendo = 'Removendo o Claude Switch&hellip;'
@@ -29,7 +29,7 @@ function Uninstall-ClaudeSwitch([bool]$SemJanela, [bool]$Apaga) {
             Subtitulo = 'Uninstall'
             Explica = 'The app, the account names and the options will be removed from this computer. Your current Claude Code login does not change.'
             Apagar = 'Also delete the saved accounts and cswap'
-            Aviso = 'Leave it off if you plan to use the app again.'
+            Aviso = 'This also deletes the separate Claude Desktop windows, with the login and conversation list of each one, and any conversations only cswap has kept. Leave it off if you plan to use the app again.'
             Cancelar = 'Cancel'
             Desinstalar = 'Uninstall'
             Removendo = 'Removing Claude Switch&hellip;'
@@ -60,7 +60,8 @@ function Uninstall-ClaudeSwitch([bool]$SemJanela, [bool]$Apaga) {
                 $linha = "$_".Trim()
                 if ($linha) { $estado.Detalhe = $linha; $linha }
             })
-            if ($LASTEXITCODE) { throw (($linhas | Select-Object -Last 3) -join "`n") }
+            # O codigo vai sempre junto: sem texto no erro, a janela diria que deu certo.
+            if ($LASTEXITCODE) { throw ((@("$(Split-Path $Programa -Leaf): $LASTEXITCODE") + @($linhas | Select-Object -Last 3)) -join "`n") }
         }
         function Acha([string]$Programa) {
             $pastas = "$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Links"

@@ -88,7 +88,8 @@ function Install-ClaudeSwitch([bool]$SemJanela, [string]$IdiomaPedido, [string]$
                 $linha = "$_".Trim()
                 if ($linha) { $estado.Detalhe = $linha; $linha }
             })
-            if ($LASTEXITCODE) { throw (($linhas | Select-Object -Last 3) -join "`n") }
+            # O codigo vai sempre junto: sem texto no erro, a janela diria que deu certo.
+            if ($LASTEXITCODE) { throw ((@("$(Split-Path $Programa -Leaf): $LASTEXITCODE") + @($linhas | Select-Object -Last 3)) -join "`n") }
         }
         function Acha([string]$Programa) {
             $pastas = "$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Links"
